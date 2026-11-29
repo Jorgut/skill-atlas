@@ -1,0 +1,94 @@
+# Iteration log
+
+Last updated: 2026-11-29
+Current release: **0.16.5-beta** (`main = 7004978`)
+Source checkout: `/Users/aj/Jorgut-skills/skill-atlas`
+Deployment copy: `~/.cc-switch/skills/skill-atlas`
+
+This is a working log for humans and agents. Git/PRs remain the source of
+truth; this page records why the recent slices happened and what is still
+open.
+
+## Recent timeline
+
+| Version | PR | What changed | Evidence / lesson |
+|---|---|---|---|
+| 0.14.0 | #33, #34 | `start` first-run guide; GitHub/site intros refreshed | A skill cannot pop UI; an explicit tour is the honest equivalent |
+| 0.15.0 | #36 | Optional macOS menu-bar helper | Requests were dominated by "notifications never appeared" |
+| 0.15.1 | #37 | Helper shows file-access errors instead of silent clean | Python child process was the TCC-responsible process |
+| 0.16.0 | #38 | `sync summary`, `--dirty-min-files`, helper dirty threshold 20 | End-of-block summary is lower noise than per-turn alerts |
+| 0.16.1 | #40 | Helper rewritten to read Git directly in Swift | Removes Python/TCC dependency; Full Disk Access still needed |
+| 0.16.2 | #41 | Floating badge + Dock fallback | Menu bar and Dock are hidden by full-screen apps |
+| 0.16.3 | #42 | Clickable/legible floating badge | Non-activating HUD panel was washed out and unclickable |
+| 0.16.4 | #43 | `Later` dismiss + no-upstream hint | Alert had only OK |
+| 0.16.5 | #44 | Normal closable summary window | NSAlert did not dismiss reliably on this machine |
+
+## Runtime decision (2026-11-29)
+
+The menu-bar helper was **uninstalled** from this machine:
+
+- removed `~/Applications/Skill Atlas Notify.app`
+- removed `~/Library/LaunchAgents/com.skill-atlas.notify-helper.plist`
+- removed `~/Library/Application Support/Skill Atlas/helper.json`
+
+The older **LaunchAgent notification** remains:
+
+`~/Library/LaunchAgents/com.skill-atlas.sync-notify.plist`
+→ `sync notify --registry ~/.config/skill-atlas/watch.json --channel macos ...`
+
+Reason: the helper's menu bar/floating/TCC UX required many iterations and was
+still not comfortable. The system notification now works and is preferred.
+Helper source remains in the repository as an optional experiment; it is not
+installed or launched by default.
+
+## Evidence available
+
+- Git history / merged PRs: the actual code and review context.
+- `~/.cache/skill-atlas/sync-notify.log`: notification attempts and the exact
+  actionable repos; currently shows repeated FlowCue worktree `no upstream`
+  warnings (android/mvp, feat/device-tokens).
+- `~/.cache/skill-atlas/sync-notify.json`: dedupe/persistence state.
+- `~/Library/Logs/skill-atlas-sync-notify.log` and `.err`: LaunchAgent output.
+- macOS TCC logs (`log show --predicate 'subsystem == "com.apple.TCC"'`) for
+  file-access denials.
+- `CONTEXT.md`, `PROJECT_INDEX.md`, and the dated handoff file for state.
+
+Raw runtime logs are intentionally not committed (they contain local paths).
+
+## Recurring lessons
+
+1. Notification/helper work is UX-sensitive; do not assume a macOS notification
+   is visible. Verify with a real test and check TCC/notification permissions.
+2. Ad-hoc signed helper builds invalidate TCC grants; a distributable helper
+   needs Developer ID signing/notarization.
+3. Menu bar and Dock are invisible in full-screen apps; a floating fallback is
+   required for "always visible".
+4. Worktree-aware monitoring can be noisy: every temporary `fix/*` worktree and
+   every unpushed worktree becomes an issue.
+5. Default thresholds that worked: dirty ≥ 20 files; idle 30 min; forced digest
+   after 4 hours; repeat no more than hourly.
+
+## Open issues / next candidates
+
+- **Noise control**: ignore rules for `.worktrees/` and `fix/*` branches, or a
+  per-repo/per-branch snooze.
+- **Notification semantics**: the LaunchAgent currently reports every registered
+  worktree with no upstream; consider a digest-only mode or handoff-only mode.
+- **Documentation drift**: site and README intros are at 0.14/0.16 while the
+  current runtime is 0.16.5; a 0.16 presentation closeout is pending.
+- **Helper distribution**: if revived, use a signed app and a stable install
+  path; do not require manual Full Disk Access after each rebuild.
+- **Logo**: user is iterating in Codex/Figma; repository only has draft
+  directions under `branding/concepts/`, not a final mark.
+- **Commercialization**: keep core free/open; FlowCue Pro is a separate surface;
+  validate waitlist/pricing before building.
+- **Duplicate skill entries**: Codex sees both `~/.agents/skills/skill-atlas` and
+  `~/.codex/skills/skill-atlas`; both currently point to the deployment copy.
+  Decide on a single root.
+
+## How to use this log
+
+- For a new conversation, read this file, then `README.md`, `SKILL.md`, and the
+  relevant `docs/` page.
+- For release work, update the timeline and open issues after each merged PR.
+- Never copy raw logs or credentials into the repository.
