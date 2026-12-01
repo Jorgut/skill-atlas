@@ -2,7 +2,7 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · **Русский**
 
-<p align="center"><img src="docs/assets/atlas-hero.ru.svg" width="100%" alt="Skill Atlas — локальный атлас среды агентов"></p>
+<p align="center"><img src="docs/assets/atlas-city.ru.webp" width="100%" alt="Skill Atlas — локальный атлас среды агентов с 3D-картой города"></p>
 
 Сайт: [jorgut.github.io/skill-atlas](https://jorgut.github.io/skill-atlas/)
 
