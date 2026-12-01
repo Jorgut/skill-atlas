@@ -2,6 +2,8 @@
 
 **English** · [简体中文](README.zh-CN.md) · [Русский](README.ru.md)
 
+<p align="center"><img src="docs/assets/atlas-hero.svg" width="100%" alt="Skill Atlas — local agent environment atlas"></p>
+
 Website: [jorgut.github.io/skill-atlas](https://jorgut.github.io/skill-atlas/)
 
 **The local agent environment atlas** — what your agents see, what they load, where copies diverge.
@@ -546,7 +548,6 @@ The checkpoint uses the Git branch, HEAD, working-tree change count, and status 
 ![Target macOS notification for [FlowCue Pro](https://github.com/Jorgut/flowcue): repository, branch and unpushed count in a branded banner. The current lightweight `osascript` notification may show Script Editor and has no custom buttons.](docs/assets/sync-notification-mockup.en.png)
 
 *Target macOS notification for [FlowCue Pro](https://github.com/Jorgut/flowcue): repository, branch and unpushed count in a branded banner. The current lightweight `osascript` notification may show Script Editor and has no custom buttons.*
-
 
 Model-aware handoff is a separate read-only adviser. It examines the saved checkpoint, required tools, and a reviewed local model/agent registry before recommending a successor; it never switches models or checks billing, and returns a **provisional shortlist** rather than an invented leaderboard when evidence is missing:
 

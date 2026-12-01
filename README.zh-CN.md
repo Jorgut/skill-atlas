@@ -2,6 +2,8 @@
 
 [English](README.md) · **简体中文** · [Русский](README.ru.md)
 
+<p align="center"><img src="docs/assets/atlas-hero.zh-CN.svg" width="100%" alt="Skill Atlas — 本地 Agent 环境图谱"></p>
+
 网站：[jorgut.github.io/skill-atlas](https://jorgut.github.io/skill-atlas/)
 
 **本地 Agent 环境图谱** —— 你的 agent 实际看到什么、加载什么、哪些副本已经分叉。
@@ -537,7 +539,6 @@ python3 /path/to/skill-atlas/scripts/skill_atlas.py closeout evals
 ![[FlowCue Pro](https://github.com/Jorgut/flowcue) 的目标 macOS 通知：品牌横幅中显示仓库、分支和未推送数量。当前轻量版 `osascript` 可能显示 Script Editor，且没有自定义按钮。](docs/assets/sync-notification-mockup.zh-CN.png)
 
 *[FlowCue Pro](https://github.com/Jorgut/flowcue) 的目标 macOS 通知：品牌横幅中显示仓库、分支和未推送数量。当前轻量版 `osascript` 可能显示 Script Editor，且没有自定义按钮。*
-
 
 模型感知交接是一个独立的只读顾问。它会检查已保存的检查点、所需工具和已审核的本地模型/Agent 注册表，然后推荐继任者；它从不切换模型或检查计费，并在证据缺失时返回 **暂定候选名单**，而不是编造的排行榜：
 
