@@ -8,6 +8,7 @@ struct HelperConfig: Decodable {
 
 struct Registry: Decodable {
     let projects: [String]
+    let mirror_remotes: [String]?
 }
 
 struct SyncItem {
@@ -122,7 +123,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             lines += skippedItems.map { "Cannot read \(URL(fileURLWithPath: $0.project).lastPathComponent): \($0.reason)" }
             if items.contains(where: { !$0.hasUpstream }) {
                 lines.append("")
-                lines.append("no upstream means this branch has no remote tracking branch. Push with `git push -u` when ready.")
+                lines.append("no upstream means this branch has no remote tracking branch. Push with `git push -u` when ready, or list a backup remote in the registry's mirror_remotes to compare against it instead.")
             }
         }
         let window = NSWindow(
@@ -198,7 +199,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return (paths.isEmpty ? [project] : paths, nil)
     }
 
-    private func status(_ path: String) -> SyncItem? {
+    private func status(_ path: String, mirrors: [String]) -> SyncItem? {
         let branchResult = git(path, ["symbolic-ref", "--short", "HEAD"])
         let detached = branchResult.0 != 0
         let branch = detached ? "DETACHED" : branchResult.1.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -223,8 +224,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }.count : 0
         let threshold = max(1, config?.dirty_min_files ?? 20)
         var warnings: [String] = []
+        var mirrored = false
+        var mirrorNote: String?
+        if !detached && !hasUpstream && !mirrors.isEmpty {
+            for mirror in mirrors {
+                let tracking = "\(mirror)/\(branch)"
+                let verify = git(path, ["rev-parse", "--verify", "--quiet", "refs/remotes/\(tracking)"])
+                guard verify.0 == 0 else { continue }
+                let counts = git(path, ["rev-list", "--left-right", "--count", "\(tracking)...HEAD"])
+                var mirrorAhead = 0
+                var localAhead = 0
+                if counts.0 == 0 {
+                    let parts = counts.1.split(whereSeparator: { $0.isWhitespace })
+                    if parts.count == 2 {
+                        mirrorAhead = Int(parts[0]) ?? 0
+                        localAhead = Int(parts[1]) ?? 0
+                    }
+                }
+                if localAhead > 0 && mirrorAhead > 0 {
+                    mirrorNote = "diverged from \(mirror)"
+                } else if localAhead > 0 {
+                    mirrorNote = "\(localAhead) not in \(mirror)"
+                } else if mirrorAhead > 0 {
+                    mirrorNote = "\(mirror) ahead by \(mirrorAhead)"
+                } else {
+                    mirrored = true
+                }
+                break
+            }
+        }
         if detached { warnings.append("detached HEAD") }
-        if !hasUpstream { warnings.append("no upstream") }
+        if !hasUpstream {
+            if let note = mirrorNote {
+                warnings.append(note)
+            } else if !mirrored {
+                warnings.append("no upstream")
+            }
+        }
         if ahead > 0 { warnings.append("\(ahead) unpushed commit(s)") }
         if behind > 0 { warnings.append("behind remote by \(behind) commit(s)") }
         if dirty >= threshold { warnings.append("\(dirty) uncommitted change(s)") }
@@ -241,6 +277,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let registry = try JSONDecoder().decode(Registry.self, from: data)
             var found: [SyncItem] = []
             var skipped: [SkippedItem] = []
+            let mirrors = registry.mirror_remotes ?? []
             for project in registry.projects {
                 let wt = worktrees(project)
                 if let error = wt.error {
@@ -248,7 +285,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     continue
                 }
                 for path in wt.paths {
-                    if let item = status(path) { found.append(item) }
+                    if let item = status(path, mirrors: mirrors) { found.append(item) }
                 }
             }
             return (found, skipped, nil)

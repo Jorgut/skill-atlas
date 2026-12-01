@@ -957,7 +957,8 @@ def handle_disk(args: argparse.Namespace) -> None:
 
 def handle_sync_summary(args: argparse.Namespace) -> None:
     try:
-        result = agent_handoff.sync_summary(args.project, dirty_threshold=args.dirty_min_files)
+        result = agent_handoff.sync_summary(args.project, dirty_threshold=args.dirty_min_files,
+                                            mirror_remotes=tuple(args.mirror_remote))
     except agent_handoff.HandoffError as exc:
         print(f"Skill Atlas sync summary refused: {exc}", file=sys.stderr)
         raise SystemExit(2) from None
@@ -969,6 +970,9 @@ def handle_sync_summary(args: argparse.Namespace) -> None:
     print(f"- summary: {result['summary']}")
     print(f"- commit suggested: {result['commit_suggested']}")
     print(f"- checkpoint suggested: {result['checkpoint_suggested']}")
+    mirror = result.get("mirror") or {}
+    if mirror.get("state") not in (None, "not-configured", "not-applicable"):
+        print(f"- mirror: {mirror.get('using') or 'none'} ({mirror['state']})")
     for action in result["actions"]:
         print(f"- action: {action}")
     print(f"- note: {result['notes'][0]}")
@@ -978,6 +982,8 @@ def add_sync_summary_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--project", default=".")
     parser.add_argument("--dirty-min-files", type=int, default=20,
                         help="Suggest a commit at or above this many dirty files (default 20).")
+    parser.add_argument("--mirror-remote", action="append", default=[],
+                        help="Treat this remote as a backup mirror; may be repeated.")
     parser.add_argument("--format", choices=("markdown", "json"), default="markdown")
 
 
@@ -1000,6 +1006,9 @@ def handle_sync(args: argparse.Namespace) -> None:
     print(f"- branch: `{git_state['branch']}`")
     print(f"- upstream: `{git_state['upstream']}`" if git_state["upstream"] else "- upstream: none")
     print(f"- ahead: {git_state['ahead']}; behind: {git_state['behind']}; dirty: {git_state['dirty']}")
+    mirror = git_state.get("mirror") or {}
+    if mirror.get("state") not in (None, "not-configured", "not-applicable"):
+        print(f"- mirror: {mirror.get('using') or 'none'} ({mirror['state']})")
     for warning in result["warnings"]:
         print(f"- warning: {warning}")
     print(f"- note: {result['notes']}")

@@ -194,7 +194,12 @@ python3 <skill-root>/scripts/skill_atlas.py sync status --project . --format jso
 - `branch`, `upstream`, `has_upstream`, `ahead`, `behind`, `dirty`, `detached`, `last_commit`, `commit`;
 - `warnings` for no upstream, unpushed commits (`ahead`), a remote-tracking branch ahead
   (`behind`), uncommitted changes (`dirty`), and detached HEAD;
-- `tracking_refs_may_be_stale` and a note that no fetch or network call was made.
+- `tracking_refs_may_be_stale` and a note that no fetch or network call was made;
+- `mirror` when `--mirror-remote NAME` is given: `state` (`in-sync`, `mirror-behind`,
+  `mirror-ahead`, `diverged`, `missing`, `not-mirrored`, `not-configured`), the
+  `using` remote, `local_only_commits`, `mirror_only_commits`, and
+  `based_on_last_fetch`. The flag may be repeated; the first mirror that has the
+  branch wins. A branch in sync with a mirror produces no `no upstream` warning.
 
 Markdown prints `# Git sync status`, the branch, upstream (or `none`), ahead/behind/dirty counts,
 each warning, and the read-only note. JSON returns
@@ -220,9 +225,11 @@ python3 <skill-root>/scripts/skill_atlas.py sync summary --project . --format js
 ```
 
 Flags: `--project PATH` (default `.`); `--dirty-min-files N` (default 20; values
-below 1 are raised to 1); `--format markdown|json`. `commit_suggested` is true
+below 1 are raised to 1); repeated `--mirror-remote NAME`; `--format
+markdown|json`. A branch that matches a configured mirror is not reported as
+no-upstream, and the result gains a `mirror` block. `commit_suggested` is true
 when `dirty >= dirty_min_files`; `checkpoint_suggested` is true for any dirty,
-ahead, behind, no-upstream, or detached state. JSON returns `{status, project,
+ahead, behind, detached, mirror-mismatch, or unmatched no-upstream state. JSON returns `{status, project,
 summary, branch, upstream, has_upstream, ahead, behind, dirty, detached,
 last_commit, commit, dirty_threshold, commit_suggested, checkpoint_suggested,
 actions, notes}`. The dirty count is Git status entries (untracked included,
@@ -245,7 +252,8 @@ python3 <skill-root>/scripts/skill_atlas.py sync notify --test-notification
 ```
 
 Flags: repeated `--project PATH`; `--registry PATH` (JSON list or an object with a
-`projects` list); `--channel macos|stderr|json` (default `macos`); `--min-interval
+`projects` list and an optional `mirror_remotes` list); repeated `--mirror-remote
+NAME` (overrides the registry list); `--channel macos|stderr|json` (default `macos`); `--min-interval
 MINUTES` (default 60); `--state PATH` (default
 `~/.cache/skill-atlas/sync-notify.json`); `--fetch` (off by default; only updates
 remote-tracking refs); `--fetch-timeout SECONDS` (default 10); `--include-dirty`

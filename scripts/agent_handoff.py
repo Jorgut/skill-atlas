@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 TASK_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
+REMOTE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 STATE_DIR = ".agent-state"
 
 
@@ -83,8 +84,81 @@ def fingerprint(root: Path) -> dict[str, Any]:
     }
 
 
-def sync_status(root: Path) -> dict[str, Any]:
+def mirror_status(root: Path, branch: str, remotes: list[str]) -> dict[str, Any]:
+    """Compare a local branch with same-named branches on configured mirror remotes.
+
+    Read-only: only local remote-tracking refs are inspected. A result therefore
+    describes the last fetch, not the live remote.
+    """
+    checks: list[dict[str, Any]] = []
+    for remote in remotes:
+        reference = f"{remote}/{branch}"
+        try:
+            tip = git(root, "rev-parse", "--verify", "--quiet", f"refs/remotes/{reference}")
+        except HandoffError:
+            tip = None
+        if not tip:
+            checks.append({"remote": remote, "ref": reference, "state": "missing",
+                           "mirror_commit": None, "local_ahead": 0, "mirror_ahead": 0})
+            continue
+        counts = git(root, "rev-list", "--left-right", "--count", f"{reference}...HEAD").split()
+        mirror_ahead, local_ahead = (int(counts[0]), int(counts[1])) if len(counts) == 2 else (0, 0)
+        if local_ahead and mirror_ahead:
+            state = "diverged"
+        elif local_ahead:
+            state = "mirror-behind"
+        elif mirror_ahead:
+            state = "mirror-ahead"
+        else:
+            state = "in-sync"
+        checks.append({"remote": remote, "ref": reference, "state": state,
+                       "mirror_commit": tip, "local_ahead": local_ahead,
+                       "mirror_ahead": mirror_ahead})
+    using = next((check for check in checks if check["state"] != "missing"), None)
+    if not remotes:
+        state = "not-configured"
+    elif using is None:
+        state = "not-mirrored"
+    else:
+        state = using["state"]
+    return {
+        "configured": list(remotes),
+        "checks": checks,
+        "using": using["remote"] if using else None,
+        "state": state,
+        "local_only_commits": using["local_ahead"] if using else None,
+        "mirror_only_commits": using["mirror_ahead"] if using else None,
+        "based_on_last_fetch": using is not None,
+    }
+
+
+def _empty_mirror(configured: list[str], state: str) -> dict[str, Any]:
+    return {"configured": list(configured), "checks": [], "using": None, "state": state,
+            "local_only_commits": None, "mirror_only_commits": None,
+            "based_on_last_fetch": False}
+
+
+def _mirror_warning(mirror: dict[str, Any]) -> str | None:
+    """One human-readable warning for a mirror state, or None when nothing is wrong."""
+    remote = mirror.get("using")
+    state = mirror["state"]
+    if state == "mirror-behind" and remote:
+        return (f"{mirror['local_only_commits']} local commit(s) are not on the backup "
+                f"remote '{remote}' (as of last fetch); push or mirror them")
+    if state == "mirror-ahead" and remote:
+        return (f"Backup remote '{remote}' has {mirror['mirror_only_commits']} commit(s) "
+                f"not on this branch (as of last fetch); review before continuing")
+    if state == "diverged" and remote:
+        return (f"Branch and backup remote '{remote}' have diverged "
+                f"({mirror['local_only_commits']} local-only, "
+                f"{mirror['mirror_only_commits']} backup-only, as of last fetch); "
+                f"review before continuing")
+    return None
+
+
+def sync_status(root: Path, mirror_remotes: tuple[str, ...] = ()) -> dict[str, Any]:
     """Read-only local Git sync status; never fetches, pushes or mutates refs."""
+    mirrors = [name for name in mirror_remotes if name]
     try:
         branch = git(root, "symbolic-ref", "--short", "HEAD")
     except HandoffError:
@@ -101,6 +175,12 @@ def sync_status(root: Path) -> dict[str, Any]:
         counts = git(root, "rev-list", "--left-right", "--count", f"{upstream}...HEAD").split()
         if len(counts) == 2:
             behind, ahead = int(counts[0]), int(counts[1])
+    if detached or upstream is not None:
+        mirror = _empty_mirror(mirrors, "not-applicable")
+    elif not mirrors:
+        mirror = _empty_mirror([], "not-configured")
+    else:
+        mirror = mirror_status(root, branch, mirrors)
     raw = git(root, "status", "--porcelain=v1", "--untracked-files=all")
     dirty = len([line for line in raw.splitlines() if line and
                  not line[3:].startswith(f"{STATE_DIR}/")])
@@ -116,7 +196,11 @@ def sync_status(root: Path) -> dict[str, Any]:
     if detached:
         warnings.append("Detached HEAD: commits are not on a branch and are easy to lose; create a branch before continuing")
     elif not upstream:
-        warnings.append("Current branch has no upstream: commits are local-only; push when the work is reviewed")
+        warning = _mirror_warning(mirror)
+        if warning:
+            warnings.append(warning)
+        elif mirror["state"] != "in-sync":
+            warnings.append("Current branch has no upstream: commits are local-only; push when the work is reviewed")
     if ahead > 0:
         warnings.append(f"{ahead} local commit(s) are not on the remote; push when the work is reviewed")
     if behind > 0:
@@ -124,6 +208,8 @@ def sync_status(root: Path) -> dict[str, Any]:
     if dirty > 0:
         warnings.append(f"{dirty} uncommitted change(s); commit or record them before handoff")
     notes = ["Tracking refs may be stale: no fetch or network call was made"]
+    if mirror["based_on_last_fetch"]:
+        notes.append("Mirror comparison uses the last fetch of the configured mirror remote")
     return {
         "branch": branch,
         "upstream": upstream,
@@ -134,22 +220,43 @@ def sync_status(root: Path) -> dict[str, Any]:
         "detached": detached,
         "last_commit": last_commit,
         "commit": commit,
+        "mirror": mirror,
         "warnings": warnings,
-        "tracking_refs_may_be_stale": upstream is not None,
+        "tracking_refs_may_be_stale": upstream is not None or mirror["based_on_last_fetch"],
         "notes": notes,
     }
 
 
-def sync_summary(project: str | Path, *, dirty_threshold: int = 20) -> dict[str, Any]:
+def _mirror_summary_action(mirror: dict[str, Any]) -> str | None:
+    remote = mirror.get("using")
+    state = mirror["state"]
+    if state == "mirror-behind" and remote:
+        return (f"Push {mirror['local_only_commits']} local commit(s) to the backup remote "
+                f"'{remote}', or run the mirror.")
+    if state == "mirror-ahead" and remote:
+        return (f"Backup remote '{remote}' has {mirror['mirror_only_commits']} commit(s) not on "
+                f"this branch; review before continuing.")
+    if state == "diverged" and remote:
+        return f"Branch and backup remote '{remote}' have diverged; review before continuing."
+    return None
+
+
+def sync_summary(project: str | Path, *, dirty_threshold: int = 20,
+                 mirror_remotes: tuple[str, ...] = ()) -> dict[str, Any]:
     """Compact project-state summary for end-of-block/handoff reminders."""
     root = repo_root(Path(project))
-    status = sync_status(root)
+    status = sync_status(root, mirror_remotes=mirror_remotes)
+    mirror = status["mirror"]
     dirty_threshold = max(1, int(dirty_threshold))
     actions: list[str] = []
     if status["detached"]:
         actions.append("Create or switch back to a branch before continuing.")
     if not status["has_upstream"]:
-        actions.append("This branch has no upstream; push it after review or create one.")
+        mirror_action = _mirror_summary_action(mirror)
+        if mirror_action:
+            actions.append(mirror_action)
+        elif mirror["state"] != "in-sync":
+            actions.append("This branch has no upstream; push it after review or create one.")
     if status["ahead"]:
         actions.append(f"Push {status['ahead']} local commit(s) after review.")
     if status["behind"]:
@@ -157,14 +264,19 @@ def sync_summary(project: str | Path, *, dirty_threshold: int = 20) -> dict[str,
     if status["dirty"]:
         actions.append(f"Review and commit/checkpoint {status['dirty']} uncommitted change(s).")
     commit_suggested = status["dirty"] >= dirty_threshold
-    checkpoint_suggested = bool(status["dirty"] or status["ahead"] or not status["has_upstream"] or status["behind"] or status["detached"])
+    mirror_risk = mirror["state"] in ("mirror-behind", "mirror-ahead", "diverged")
+    untracked_risk = not status["has_upstream"] and mirror["state"] != "in-sync"
+    checkpoint_suggested = bool(status["dirty"] or status["ahead"] or status["behind"]
+                                or status["detached"] or mirror_risk or untracked_risk)
     if not actions:
         actions.append("Working tree and branch are clean.")
     summary = (
-        f"{root.name} · {status['branch']}: "
+        f"{root.name} \u00b7 {status['branch']}: "
         f"{status['dirty']} dirty, {status['ahead']} ahead, {status['behind']} behind, "
         f"upstream={'yes' if status['has_upstream'] else 'no'}"
     )
+    if mirror["state"] not in ("not-configured", "not-applicable"):
+        summary += f", mirror={mirror['using'] or 'none'} {mirror['state']}"
     return {
         "status": "ok",
         "project": str(root),
@@ -178,6 +290,7 @@ def sync_summary(project: str | Path, *, dirty_threshold: int = 20) -> dict[str,
         "detached": status["detached"],
         "last_commit": status["last_commit"],
         "commit": status["commit"],
+        "mirror": mirror,
         "dirty_threshold": dirty_threshold,
         "commit_suggested": commit_suggested,
         "checkpoint_suggested": checkpoint_suggested,
@@ -188,7 +301,7 @@ def sync_summary(project: str | Path, *, dirty_threshold: int = 20) -> dict[str,
 
 def sync_report(args: argparse.Namespace) -> dict[str, Any]:
     root = repo_root(args.project)
-    status = sync_status(root)
+    status = sync_status(root, mirror_remotes=tuple(getattr(args, "mirror_remote", []) or []))
     return {
         "status": "ok",
         "project": str(root),
@@ -216,17 +329,35 @@ def worktree_paths(root: Path) -> list[Path]:
     return unique
 
 
-def load_registry_data(path: Path) -> tuple[list[Path], list[dict[str, str]]]:
-    """Load project paths and optional notification-ignore rules from a registry."""
+def load_registry_data(path: Path) -> tuple[list[Path], list[dict[str, str]], list[str]]:
+    """Load projects, ignore rules, and mirror remotes from a registry.
+
+    Accepts the original bare list or an object with ``projects``, an optional
+    ``ignore`` list of match rules, and an optional ``mirror_remotes`` list of
+    remote names. Unknown top-level keys are ignored by older readers, including
+    the Swift menu-bar helper.
+    """
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise HandoffError(f"Registry is unreadable: {path}") from exc
     ignore: list[dict[str, str]] = []
+    mirrors: list[str] = []
     if isinstance(data, dict):
         ignore = data.get("ignore", [])
-        data = data.get("projects")
-    if not isinstance(data, list) or not all(isinstance(item, str) for item in data):
+        raw_mirrors = data.get("mirror_remotes", [])
+        projects = data.get("projects")
+        if not isinstance(raw_mirrors, list) or any(
+            not isinstance(item, str) or not item.strip() for item in raw_mirrors
+        ):
+            raise HandoffError("Registry 'mirror_remotes' must be a list of remote names")
+        for name in (item.strip() for item in raw_mirrors):
+            if not REMOTE_NAME.fullmatch(name):
+                raise HandoffError(f"Invalid mirror remote name: {name}")
+            mirrors.append(name)
+    else:
+        projects = data
+    if not isinstance(projects, list) or not all(isinstance(item, str) for item in projects):
         raise HandoffError("Registry must be a JSON list or an object with a 'projects' list")
     if not isinstance(ignore, list) or not all(isinstance(item, dict) for item in ignore):
         raise HandoffError("Registry 'ignore' must be a list of objects")
@@ -236,7 +367,7 @@ def load_registry_data(path: Path) -> tuple[list[Path], list[dict[str, str]]]:
         if not any(rule.get(key) for key in ("path", "project", "branch")):
             raise HandoffError("Each ignore rule needs a path, project or branch")
         rules.append(rule)
-    return [Path(item) for item in data], rules
+    return [Path(item) for item in projects], rules, mirrors
 
 
 def load_registry(path: Path) -> list[Path]:
@@ -281,28 +412,41 @@ def fetch_remotes(root: Path, timeout: float) -> str | None:
     return None
 
 
+MAX_NOTIFICATION_BODY = 120
+MAX_NOTIFICATION_PART = 44
+MAX_NOTIFICATION_PROJECT = 16
+
+
+def _notification_part(item: dict[str, Any], show_project: bool) -> str:
+    detail = (item.get("warnings") or ["needs review"])[0]
+    label = ""
+    if show_project:
+        name = Path(item.get("project") or item["path"]).name
+        label = name if len(name) <= MAX_NOTIFICATION_PROJECT else name[:MAX_NOTIFICATION_PROJECT - 1] + "…"
+    part = f"{label} {item['branch']}: {detail}" if label else f"{item['branch']}: {detail}"
+    if len(part) > MAX_NOTIFICATION_PART:
+        part = part[:MAX_NOTIFICATION_PART - 1] + "…"
+    return part
+
+
 def _compact_notification(items: list[dict[str, Any]]) -> tuple[str, str, str]:
+    """Build a notification body that survives macOS truncation.
+
+    macOS cuts long bodies after roughly two lines, so the body keeps at most two
+    worktree entries, never repeats a directory name that the branch already
+    starts with, and collapses the rest into a "+N more" suffix.
+    """
     title = "Skill Atlas"
-    plural = "s" if len(items) != 1 else ""
-    verb = "need" if len(items) != 1 else "needs"
-    subtitle = f"{len(items)} project{plural} {verb} a push"
-    parts = []
-    for item in items[:3]:
-        label = Path(item["path"]).name
-        if not item["has_upstream"]:
-            detail = "no upstream"
-        elif item["ahead"]:
-            detail = f"{item['ahead']} unpushed"
-        elif item["behind"]:
-            detail = f"behind {item['behind']}"
-        elif item["detached"]:
-            detail = "detached HEAD"
-        else:
-            detail = "needs review"
-        parts.append(f"{label} · {item['branch']}: {detail}")
-    body = "; ".join(parts)
-    if len(items) > 3:
-        body += f"; +{len(items) - 3} more"
+    projects = {item.get("project") or item["path"] for item in items}
+    show_project = len(projects) > 1
+    suffix = "s" if len(items) != 1 else ""
+    subtitle = f"{len(items)} repository issue{suffix}"
+    parts = [_notification_part(item, show_project) for item in items[:2]]
+    if len(items) > 2:
+        parts.append(f"+{len(items) - 2} more")
+    body = " · ".join(parts)
+    if len(body) > MAX_NOTIFICATION_BODY:
+        body = parts[0] + f" · +{len(items) - 1} more"
     return title, subtitle, body
 
 
@@ -366,9 +510,12 @@ def sync_notify(args: argparse.Namespace) -> dict[str, Any]:
     projects: list[Path] = [Path(item) for item in getattr(args, "project", [])]
     registry = getattr(args, "registry", None)
     ignore_rules: list[dict[str, str]] = []
+    registry_mirrors: list[str] = []
     if registry:
-        registry_projects, ignore_rules = load_registry_data(Path(registry))
+        registry_projects, ignore_rules, registry_mirrors = load_registry_data(Path(registry))
         projects.extend(registry_projects)
+    cli_mirrors = [name for name in (getattr(args, "mirror_remote", None) or []) if name]
+    mirror_remotes = tuple(cli_mirrors or registry_mirrors)
     channel = getattr(args, "channel", "macos")
     min_interval = max(0.0, float(getattr(args, "min_interval", 60)))
     include_dirty = bool(getattr(args, "include_dirty", False))
@@ -434,7 +581,7 @@ def sync_notify(args: argparse.Namespace) -> dict[str, Any]:
                 continue
             seen_paths.add(key_path)
             try:
-                status = sync_status(path)
+                status = sync_status(path, mirror_remotes=mirror_remotes)
             except HandoffError as exc:
                 skipped.append({"project": key_path, "reason": str(exc)})
                 continue
@@ -442,7 +589,15 @@ def sync_notify(args: argparse.Namespace) -> dict[str, Any]:
             if status["detached"]:
                 warnings.append("detached HEAD")
             if not status["has_upstream"]:
-                warnings.append("no upstream")
+                mirror = status["mirror"]
+                if mirror["state"] == "mirror-behind":
+                    warnings.append(f"{mirror['local_only_commits']} not in backup")
+                elif mirror["state"] == "mirror-ahead":
+                    warnings.append(f"backup ahead by {mirror['mirror_only_commits']}")
+                elif mirror["state"] == "diverged":
+                    warnings.append("diverged from backup")
+                elif mirror["state"] != "in-sync":
+                    warnings.append("no upstream")
             if status["ahead"]:
                 warnings.append(f"{status['ahead']} unpushed commit(s)")
             if status["behind"]:
@@ -462,6 +617,8 @@ def sync_notify(args: argparse.Namespace) -> dict[str, Any]:
                 "dirty": status["dirty"],
                 "detached": status["detached"],
                 "commit": status["commit"],
+                "mirror": status["mirror"]["state"],
+                "mirror_remote": status["mirror"]["using"],
                 "warnings": warnings,
             }
             rule = _ignored_by(item, ignore_rules)
@@ -469,6 +626,9 @@ def sync_notify(args: argparse.Namespace) -> dict[str, Any]:
                 state.pop(key_path, None)
                 ignored.append({**item, "reason": rule.get("reason", "ignored by registry")})
                 continue
+            # The dedupe key stays on Git fields so state written by 0.16.5 still
+            # matches after upgrade. A mirror change that matters also empties the
+            # warning list, which removes the entry instead of rewriting the key.
             key = "|".join(str(item[field]) for field in
                            ("path", "branch", "commit", "ahead", "behind", "has_upstream", "detached"))
             previous = state.get(key_path) or {}
@@ -628,13 +788,19 @@ def emit_markdown(result: dict[str, Any]) -> None:
 
 def add_sync_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--project", default=".")
+    parser.add_argument("--mirror-remote", action="append", default=[],
+                        help="Treat this remote as a backup mirror; may be repeated.")
     parser.add_argument("--format", choices=("markdown", "json"), default="markdown")
 
 
 def add_notify_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--project", action="append", default=[],
                         help="Repository to check; may be repeated.")
-    parser.add_argument("--registry", help="JSON file with a list (or a 'projects' list) of repository paths.")
+    parser.add_argument("--registry",
+                        help="JSON file with a list (or a 'projects' list) of repository paths; "
+                             "an optional top-level 'mirror_remotes' list names backup remotes.")
+    parser.add_argument("--mirror-remote", action="append", default=[],
+                        help="Treat this remote as a backup mirror; overrides the registry list.")
     parser.add_argument("--channel", choices=("macos", "stderr", "json"), default="macos",
                         help="Where to send actionable warnings (default: macos notification).")
     parser.add_argument("--min-interval", type=float, default=60,
