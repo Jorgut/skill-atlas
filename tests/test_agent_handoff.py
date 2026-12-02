@@ -207,6 +207,34 @@ class HandoffTests(unittest.TestCase):
         with self.assertRaises(agent_handoff.HandoffError):
             agent_handoff.sync_notify(self.notify_options())
 
+    def test_sync_notify_registry_ignore_rules(self):
+        registry = self.project / "registry-ignore.json"
+        registry.write_text(json.dumps({
+            "projects": [str(self.project)],
+            "ignore": [{"path": str(self.project.resolve()), "reason": "local-only worktree"}],
+        }))
+        result = agent_handoff.sync_notify(self.notify_options(project=[], registry=str(registry),
+                                                              state=str(self.project / "ignore-state.json")))
+        self.assertEqual(result["status"], "clean")
+        self.assertEqual(result["notified"], [])
+        self.assertEqual(len(result["ignored"]), 1)
+        self.assertEqual(result["ignored"][0]["reason"], "local-only worktree")
+
+    def test_sync_notify_registry_ignore_branch_glob(self):
+        registry = self.project / "registry-branch.json"
+        registry.write_text(json.dumps({
+            "projects": [str(self.project)],
+            "ignore": [{"branch": "linked-*"}],
+        }))
+        worktree_temp = tempfile.TemporaryDirectory(prefix="skill-atlas-wt-ignore-")
+        self.addCleanup(worktree_temp.cleanup)
+        worktree = Path(worktree_temp.name) / "linked"
+        git(self.project, "worktree", "add", "-q", "-b", "linked-ignore", str(worktree))
+        result = agent_handoff.sync_notify(self.notify_options(
+            project=[], registry=str(registry), state=str(Path(worktree_temp.name) / "state.json")))
+        self.assertTrue(any(item["branch"] == "linked-ignore" for item in result["ignored"]))
+        self.assertFalse(any(item["branch"] == "linked-ignore" for item in result["notified"]))
+
     def test_sync_notify_fetch_detects_behind(self):
         remote = self.make_remote()
         git(self.project, "remote", "add", "origin", str(remote))

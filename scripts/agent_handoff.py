@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import fcntl
+import fnmatch
 import hashlib
 import json
 import os
@@ -215,16 +216,53 @@ def worktree_paths(root: Path) -> list[Path]:
     return unique
 
 
-def load_registry(path: Path) -> list[Path]:
+def load_registry_data(path: Path) -> tuple[list[Path], list[dict[str, str]]]:
+    """Load project paths and optional notification-ignore rules from a registry."""
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise HandoffError(f"Registry is unreadable: {path}") from exc
+    ignore: list[dict[str, str]] = []
     if isinstance(data, dict):
+        ignore = data.get("ignore", [])
         data = data.get("projects")
     if not isinstance(data, list) or not all(isinstance(item, str) for item in data):
         raise HandoffError("Registry must be a JSON list or an object with a 'projects' list")
-    return [Path(item) for item in data]
+    if not isinstance(ignore, list) or not all(isinstance(item, dict) for item in ignore):
+        raise HandoffError("Registry 'ignore' must be a list of objects")
+    rules: list[dict[str, str]] = []
+    for item in ignore:
+        rule = {key: str(value) for key, value in item.items() if key in ("path", "project", "branch", "reason")}
+        if not any(rule.get(key) for key in ("path", "project", "branch")):
+            raise HandoffError("Each ignore rule needs a path, project or branch")
+        rules.append(rule)
+    return [Path(item) for item in data], rules
+
+
+def load_registry(path: Path) -> list[Path]:
+    """Backward-compatible project-only loader."""
+    return load_registry_data(path)[0]
+
+
+def _ignored_by(item: dict[str, Any], rules: list[dict[str, str]]) -> dict[str, str] | None:
+    """Return the first ignore rule matching a worktree item, if any."""
+    if not rules:
+        return None
+    path = str(Path(item["path"]).expanduser().resolve())
+    project = str(Path(item["project"]).expanduser().resolve())
+    branch = item.get("branch", "")
+    for rule in rules:
+        rule_path = rule.get("path")
+        rule_project = rule.get("project")
+        rule_branch = rule.get("branch")
+        if rule_path and path != str(Path(rule_path).expanduser().resolve()):
+            continue
+        if rule_project and project != str(Path(rule_project).expanduser().resolve()):
+            continue
+        if rule_branch and not fnmatch.fnmatchcase(branch, rule_branch):
+            continue
+        return rule
+    return None
 
 
 def fetch_remotes(root: Path, timeout: float) -> str | None:
@@ -327,8 +365,10 @@ def sync_notify(args: argparse.Namespace) -> dict[str, Any]:
     """Check registered projects and notify only when a push-related warning appears."""
     projects: list[Path] = [Path(item) for item in getattr(args, "project", [])]
     registry = getattr(args, "registry", None)
+    ignore_rules: list[dict[str, str]] = []
     if registry:
-        projects.extend(load_registry(Path(registry)))
+        registry_projects, ignore_rules = load_registry_data(Path(registry))
+        projects.extend(registry_projects)
     channel = getattr(args, "channel", "macos")
     min_interval = max(0.0, float(getattr(args, "min_interval", 60)))
     include_dirty = bool(getattr(args, "include_dirty", False))
@@ -373,6 +413,7 @@ def sync_notify(args: argparse.Namespace) -> dict[str, Any]:
         state = {}
     now = time.time()
     actionable: list[dict[str, Any]] = []
+    ignored: list[dict[str, Any]] = []
     suppressed: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
     seen_paths: set[str] = set()
@@ -423,6 +464,11 @@ def sync_notify(args: argparse.Namespace) -> dict[str, Any]:
                 "commit": status["commit"],
                 "warnings": warnings,
             }
+            rule = _ignored_by(item, ignore_rules)
+            if rule is not None:
+                state.pop(key_path, None)
+                ignored.append({**item, "reason": rule.get("reason", "ignored by registry")})
+                continue
             key = "|".join(str(item[field]) for field in
                            ("path", "branch", "commit", "ahead", "behind", "has_upstream", "detached"))
             previous = state.get(key_path) or {}
@@ -471,6 +517,7 @@ def sync_notify(args: argparse.Namespace) -> dict[str, Any]:
         "channel": channel,
         "checked": len(seen_paths),
         "notified": actionable,
+        "ignored": ignored,
         "suppressed": suppressed,
         "skipped": skipped,
         "fetch_errors": fetch_errors,

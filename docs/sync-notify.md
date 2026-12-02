@@ -123,6 +123,36 @@ Relative paths resolve from the current working directory; absolute paths are
 clearer for launchd/cron entries. An unreadable or invalid registry is refused
 with exit status 2.
 
+### Ignoring selected worktrees
+
+Long-lived local-only worktrees can be excluded from notifications without
+removing the repository from the registry. Add an `ignore` list to the object
+form:
+
+```json
+{
+  "projects": [
+    "/Users/you/repos/project-a"
+  ],
+  "ignore": [
+    {
+      "path": "/Users/you/repos/project-a/.worktrees/android",
+      "branch": "android/mvp",
+      "reason": "local-only Android worktree"
+    },
+    {
+      "branch": "feat/*"
+    }
+  ]
+}
+```
+
+A rule can match `path` (the exact worktree path), `project` (the main
+repository root), and/or `branch` (a shell glob). All supplied fields must
+match; an omitted field is unconstrained. Ignored entries appear in the
+`ignored` result list and never become notifications. `sync summary` still
+reports the repository, so this affects reminders only.
+
 ## Worktrees
 
 For each repository, `sync notify` runs `git worktree list --porcelain` and checks
