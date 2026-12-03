@@ -82,12 +82,15 @@ With `--dirty-min-files 2`, `commit suggested` becomes `True`.
 | `last_commit` / `commit` | Last commit timestamp and current HEAD |
 | `dirty_threshold` | Effective threshold used for `commit_suggested` |
 | `commit_suggested` | `true` when `dirty >= dirty_threshold` |
-| `checkpoint_suggested` | `true` when there is uncommitted work, unpushed commits, an upstream problem, a behind state, or a detached HEAD |
+| `checkpoint_suggested` | `true` when there is uncommitted work, unpushed commits, an upstream problem, a behind state, a detached HEAD, or a mirror mismatch |
 | `actions` | Concrete next steps; a clean project gets `Working tree and branch are clean.` |
 | `notes` | Read-only reminder |
 
 `commit_suggested` considers only the dirty count and threshold; `ahead`,
-`behind`, detached state, and missing upstream do not set it. `checkpoint_suggested`
+`behind`, detached state, and missing upstream do not set it. A branch with no
+upstream that matches a configured `--mirror-remote` backup is not an upstream
+problem, so it does not set `checkpoint_suggested` on its own; `mirror-behind`,
+`mirror-ahead`, and `diverged` do. `checkpoint_suggested`
 covers all of those states, because a checkpoint or handoff should record the
 state before you move on. A clean project sets both to `false`.
 

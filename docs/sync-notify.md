@@ -119,9 +119,20 @@ or an object with a `projects` list:
 }
 ```
 
+Add an optional `mirror_remotes` list to name remotes that hold a mirror of the
+repository:
+
+```json
+{
+  "projects": ["/Users/you/repos/project-a"],
+  "mirror_remotes": ["backup"]
+}
+```
+
 Relative paths resolve from the current working directory; absolute paths are
 clearer for launchd/cron entries. An unreadable or invalid registry is refused
-with exit status 2.
+with exit status 2. Unknown top-level keys are ignored by older readers, so the
+same file still works with previous versions and with the menu-bar helper.
 
 ### Ignoring selected worktrees
 
@@ -167,7 +178,7 @@ A worktree produces a notification when any of these is true:
 
 | Condition | Meaning |
 |---|---|
-| **no upstream** | The current branch has no upstream; commits are local-only. |
+| **no upstream** | The current branch has no upstream, and no configured mirror matches it; commits are local-only. |
 | **unpushed commits** | `ahead > 0`: local commits are not on the remote. |
 | **behind remote** | The remote-tracking branch is ahead; fetch and then rebase or merge deliberately. |
 | **detached HEAD** | Commits are not on a branch and are easy to lose. |
@@ -176,6 +187,36 @@ A worktree produces a notification when any of these is true:
 Warnings are summarized, not blocking: a notification says *what* looks
 actionable, and you decide whether to push, commit, branch, or ignore it. Nothing
 is changed and no remote is contacted unless you add `--fetch`.
+
+## Backup mirror remotes
+
+A branch can be fully backed up without an upstream: pushing to a mirror remote
+(`git push backup main:main`) does not create a tracking branch. Treating that as
+"local-only" warns every hour about work that is already safe.
+
+Name the mirror in the registry, or pass `--mirror-remote`:
+
+```bash
+python3 <skill-root>/scripts/skill_atlas.py sync notify \
+  --registry ~/.config/skill-atlas/projects.json --mirror-remote backup
+```
+
+For a branch with no upstream, Skill Atlas compares it with `<mirror>/<branch>`:
+
+| State | Meaning | Notification detail |
+|---|---|---|
+| `in-sync` | The local tip equals the mirror tip | none; the worktree is not actionable |
+| `mirror-behind` | N local commits are not in the mirror | `N not in backup` |
+| `mirror-ahead` | The mirror has N commits the branch does not | `backup ahead by N` |
+| `diverged` | Both sides moved | `diverged from backup` |
+| `missing` | The mirror has no branch with that name | falls back to `no upstream` |
+
+The comparison reads local remote-tracking refs, so it describes the **last
+fetch** of that mirror. Skill Atlas does not fetch unless you pass `--fetch`; run
+`git fetch <mirror>` before trusting a `mirror-behind` count. `upstream` stays
+empty: the mirror is evidence, not Git tracking configuration, and no branch
+configuration is written. When several mirrors are configured, the first one that
+has the branch wins.
 
 ## Idle-aware suppression
 

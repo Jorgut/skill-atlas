@@ -146,9 +146,15 @@ The registry must be the object form:
   "projects": [
     "/Users/you/repos/project-a",
     "/Users/you/repos/project-b"
-  ]
+  ],
+  "mirror_remotes": ["backup"]
 }
 ```
+
+`mirror_remotes` is optional and shared with `sync notify`: a branch whose tip
+matches the same-named branch on that remote is treated as backed up instead of
+"no upstream". The helper applies the same comparison, so the menu and the
+notification agree.
 
 `sync notify` also accepts a plain JSON list, but the helper decodes the object
 form only, so a hand-written list produces a "Cannot read registry" error. Use
