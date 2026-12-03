@@ -13,7 +13,7 @@
 | Fact | Value |
 |---|---|
 | `main` | `e508893`, `0.16.5-beta` (`skill.json`), clean tree, in sync with `origin/main` |
-| Regression suite | `274 tests`, OK in about 28 s (baseline 272 before PR #49) |
+| Regression suite | `283 tests`, OK (274 on `main` plus 9 artifact-baseline cases) |
 | Open issues | #3 (Stage 1 follow-up), #4 (Stage 2 proposal) |
 | Open pull requests | [#39](https://github.com/Jorgut/skill-atlas/pull/39) (0.16 roadmap, docs), [#47](https://github.com/Jorgut/skill-atlas/pull/47) (sync mirror remotes) |
 | Merged since the roadmap draft | #45 (iteration log), #46 (README hero), #48 (city hero), #49 (`ignore` rules for notifications) |
@@ -106,11 +106,11 @@ section 4 instead of being hidden in the status column.
 |---|---|---|---|
 | EBH-01 Commit SHA binding | **Partial** | `git.commit` stored (`agent_handoff.py:79`), compared on resume (`:598`) | No explicit snapshot identity tying commit + tree + worktree together; a dirty record carries a SHA that does not describe its content |
 | EBH-02 Test evidence binding | **Partial** | `tests.command/result/evidence` (`:553-557`) | No executed-at timestamp, exit code, counts, command hash, or binding to the snapshot it ran against |
-| EBH-03 Uncommitted change detection | **Partial** | Porcelain count/digest and `git diff HEAD` patch digest (`:63-82`) | No staged/unstaged/untracked classification; untracked files are hashed by size and mtime, not content |
-| EBH-04 Stale evidence detection | **Partial** | Resume returns `review-required` on five Git fields (`:598-600`) | No per-evidence validity; a "tests passed" claim is never invalidated, and there is no expiry or reason code |
+| EBH-03 Uncommitted change detection | **Partial** | Porcelain count/digest and `git diff HEAD` patch digest (`:63-82`) | No staged/unstaged/untracked/ignored/generated classification; untracked files are hashed by size and mtime, not content (section 11) |
+| EBH-04 Stale evidence detection | **Partial** | Resume returns `review-required` on five Git fields (`:598-600`) | No per-evidence validity; a "tests passed" claim is never invalidated, and there is no expiry or reason code (section 11) |
 | EBH-05 Cross-worktree verification | **Missing** | State is per-worktree (`:45-48`); probe returns `no-checkpoint` | No shared location, no transfer step, no worktree identity in the record |
-| EBH-06 Worktree fingerprinting | **Partial** | `content_digest` (`:63-82`) | Ignored files excluded, untracked content not hashed, submodule worktrees not covered, no declared coverage or limitation contract |
-| EBH-07 Evidence diff visualization | **Partial** | `changed_fields` list (`:600`); full checkpoint and current state in JSON | No structured per-field diff with values, no file-level explanation, no human-readable reason |
+| EBH-06 Worktree fingerprinting | **Partial** | `content_digest` (`:63-82`) | Ignored files excluded, untracked content not hashed, submodule worktrees not covered, no declared coverage or limitation contract (section 11) |
+| EBH-07 Evidence diff visualization | **Partial** | `changed_fields` list (`:600`); full checkpoint and current state in JSON | No structured per-field diff with values, no file-level explanation, no human-readable reason; artifact classes cannot be shown either (section 11) |
 | TRUST-001 Resource digest pinning | **Partial** | Release-only tree/file SHA-256 and `--checksum` (`self_update.py:54-71,136-141`) | No per-Skill manifest, no URI+digest+version binding, no approval record |
 | TRUST-002 Runtime integrity verification | **Missing** (blocked for enforcement) | Skill Atlas does not control host loading; `agents scan` reports file evidence only | A check-only comparison is possible; runtime blocking is not, and must be stated as such |
 | TRUST-003 Automatic trust revocation | **Missing** | No trust state exists | Depends on TRUST-001; revocation must be a state change, not a blocking action |
@@ -258,3 +258,111 @@ hygiene issue to fix in the same release PR, not in a code PR.
 These are requirement sources. This audit does not claim a partnership, and the
 Omnitrix repository was not treated as an implementation reference for any code
 in this repository. No claim here depends on either thread being correct.
+
+
+## 11. Build artifacts and generated files (feedback 002)
+
+Source: the Omnitrix developer's public reply of 2026-12-03 (r/codex), which
+reports commit binding, branch comparison, tracked-file change detection, and
+stale-evidence hints, and asks how build artifacts are classified. This section
+folds the follow-up into EBH-03, EBH-04, EBH-06, and EBH-07. No new Epic and no
+new task are created.
+
+### 11.1 What v1 actually does
+
+Every row was produced with the current code; the cases are committed as
+`tests/test_artifact_evidence_baseline.py` (9 tests, all green).
+
+| Probe | Observed result |
+|---|---|
+| Ignored `build/out.bin` changed after a checkpoint | `checkpoint-consistent`, `changed_fields: []` |
+| Ignored files in the dirty count | not counted (`working_tree_changes: 0`) |
+| New untracked `dist.bin` | `review-required`, `content_digest` changed |
+| Tracked source file changed | `review-required`; count, status digest, content digest changed |
+| Staged-only change | `review-required`, `working_tree_digest` changed |
+| Untracked file rewritten with the same size and restored mtime | `checkpoint-consistent` (content is never read) |
+| Test result recorded, then source changed | resume says `review-required`, but `tests.result` is still `passed` with `evidence: agent-reported` |
+| File-level negation inside an ignored directory | stays invisible: Git cannot re-include inside `build/` when the directory itself is ignored |
+
+### 11.2 Classification matrix for v1
+
+| Class | Detected | Content hashed | Can invalidate evidence |
+|---|---|---|---|
+| Tracked | yes, `git status` | yes, patch digest | yes |
+| Staged | yes, index flag | yes (`diff HEAD` covers the index) | yes |
+| Unstaged | yes | yes | yes |
+| Untracked | yes, as `??` | **no**, only size and mtime | yes, any new file counts |
+| Ignored | **no** | no | **no** |
+| Generated | no such concept | no | no |
+
+The practical consequence is a double edge: ordinary build output never causes
+a false alarm, because it is invisible; but the same invisibility means a
+generated file that a test depends on cannot be detected either.
+
+### 11.3 The nine research items
+
+| Item | Status | Finding |
+|---|---|---|
+| 1. Distinguish tracked / staged / unstaged / untracked / ignored / generated | Missing | Only the first four exist, and only implicitly through porcelain lines; ignored and generated are absent |
+| 2. Current handling of build artifacts | Partial (by omission) | Ignored artifacts are excluded from the fingerprint entirely; untracked ones are recorded by size and mtime; tracked artifacts count as normal files |
+| 3. Default exclusion by Git ignore rules and project overrides | Partial | Exclusion follows `.gitignore` through `git status`; Atlas adds no policy and no override. Directory-level ignores cannot be negated per file (Git semantics, tested) |
+| 4. Uncommitted source files vs test evidence validity | Missing | No link exists; evidence survives a source change (tested) |
+| 5. Avoid unnecessary invalidation from ordinary artifacts | Partial | Achieved by invisibility, not by classification |
+| 6. Detect generated or ignored files that affect test results | Missing | Ignored files are not read at all |
+| 7. Declare fingerprint coverage, exclusions, limits | Missing | The record has no coverage field; only a note about stale tracking refs |
+| 8. Compare workspace before and after a test run | Missing | The checkpoint never observes a test run, so inputs and outputs cannot be separated |
+| 9. Reproducible cases | Implemented | `tests/test_artifact_evidence_baseline.py`, 9 characterization tests |
+
+### 11.4 Planned v2 behaviour (EBH-03/04/06/07)
+
+- `changes` block with `tracked_staged[]`, `tracked_unstaged[]`, `untracked[]`
+  (content SHA-256), `ignored` (count and pattern sample), and
+  `generated_suspects[]`.
+- Default policy: ignored and generated-suspect paths are reported but do **not**
+  invalidate evidence. Ordinary `build/`, `dist/`, `node_modules/`, `target/`,
+  `__pycache__/`, `*.pyc`, `.next/` output stops being either invisible or noisy.
+- Opt-in inclusion: project-level rules (for example `include_ignored:
+  ["build/schema.json"]`) hash declared generated inputs, because some generated
+  files are test inputs. A file included this way can invalidate evidence.
+- `coverage` block: included and excluded classes, the ignore source, submodule
+  policy, size limits, and the statement that content hashing is per-file SHA-256.
+- `snapshot_id` binds the classes; test evidence references the id, so a claim is
+  valid only for the snapshot it ran against.
+- Test-run bracketing: `pre-test` and `post-test` snapshots (or a dedicated
+  `evidence snapshot` command) classify files changed during the run as outputs
+  and files changed before it as inputs. This is the only reliable way to
+  separate test inputs from test-generated output without executing tests.
+
+Open decisions: whether generated-suspect detection starts from a built-in
+pattern list or from ignore metadata alone; whether hashing ignored files is
+opt-in only; and which command owns the pre/post bracket.
+
+## Appendix A: How Skill Atlas handles build artifacts in its checkpoints
+
+Short answer for the Omnitrix developer. Every statement below is verifiable
+with `tests/test_artifact_evidence_baseline.py` on `main` @ `e508893`.
+
+Skill Atlas v0.16.5 does not classify build artifacts. A checkpoint records the
+branch, HEAD commit, a count of dirty entries, a digest of the porcelain status
+lines, and a content digest built from `git diff --binary HEAD` plus untracked
+entries described by size and mtime.
+
+Verified consequences:
+
+- **Ignored artifacts are invisible.** Changing a file excluded by `.gitignore`
+  produces no drift and never invalidates evidence. This avoids noise, but it
+  also means a generated file that a test depends on cannot be detected.
+- **Untracked artifacts are visible but not hashed.** A same-size content change
+  with a preserved mtime is missed.
+- **Tracked and staged changes are detected** through the status and patch
+  digests.
+- **Test evidence is not linked to the workspace.** A checkpoint stores the
+  command, the result, and the literal label `agent-reported`. When the
+  workspace later changes, `resume` reports `review-required` for the Git drift,
+  but the stored test result remains `passed`; no invalidation exists.
+
+Planned for checkpoint schema v2: classify tracked, staged, unstaged, untracked,
+ignored, and generated-suspect paths; hash untracked content; declare fingerprint
+coverage and exclusions; exempt generated outputs from invalidation by default;
+allow project-level include rules for generated test inputs; and bind test
+evidence to a snapshot id. None of that is implemented today.
