@@ -1,5 +1,7 @@
 # Skill Atlas
 
+<p align="center"><img src="docs/assets/brand/primary-dark.svg" width="112" height="112" alt="Skill Atlas logo"></p>
+
 **English** · [简体中文](README.zh-CN.md) · [Русский](README.ru.md)
 
 <p align="center"><img src="docs/assets/atlas-city-en.webp" width="100%" alt="Skill Atlas — local-first agent environment atlas with a 3D city map"></p>
