@@ -411,3 +411,13 @@ pre.term .term-caret {
 .mockup { margin: 22px 0 0; }
 .mockup img { display: block; width: 100%; height: auto; border-radius: 16px; box-shadow: 0 14px 40px rgba(8, 21, 34, .14); }
 .mockup figcaption { margin-top: 10px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+
+/* Skill Atlas Dynamic Identity V1.0 */
+.brand { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.brand img { display: block; flex: none; }
+.brand-preview { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.brand-preview img { display: block; width: 112px; height: 112px; flex: none; border-radius: 12px; background: #17191c; }
+.brand-preview p { margin: 0 0 8px; color: var(--muted); font-size: 14px; }
+.brand-preview button { cursor: pointer; }
+.brand-preview button[hidden] { display: none; }
+.brand-preview button:disabled { opacity: .55; cursor: default; }
