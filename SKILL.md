@@ -24,6 +24,7 @@ Choose the workflow from the request:
 - duplicated project copies, divergent `AGENTS.md`/`CLAUDE.md`/state docs, or nested project roots: run `projects audit` (read-only)
 - large agent homes, caches, sessions, plugins, project media, build artifacts, Git objects, or disk pressure: run `disk scan` (read-only)
 - coordinating who may work on a task across agents or people: use `task lease acquire` before editing; leases are advisory, never file locks
+- handing work to a web-only agent that cannot read the repo: use `checkpoint/handoff --web-export DIR` and read the generated `WEB_AGENT_PROMPT.md`; the bundle is manual only
 - handing a compact review or action request to a local agent: read Agent Handoff Messages below
 - just installed, asking how to begin, or needing orientation: run `start` and follow its suggested order; do not auto-run scans
 - a downloaded or proposed third-party skill: run strict security review

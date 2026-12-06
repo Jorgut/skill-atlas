@@ -185,7 +185,7 @@ the `apply` result, and limitations.
 
 ## Checkpoints, handoff, and Git sync status
 
-`checkpoint` and `handoff` save task evidence locally under `.agent-state/`; `--export HANDOFF.md` additionally writes a credential-free Markdown handoff for any agent or person. `resume` reads the local state back
+`checkpoint` and `handoff` save task evidence locally under `.agent-state/`; `--export HANDOFF.md` additionally writes a credential-free Markdown handoff for any agent or person. `--web-export DIR` writes a manual bundle for web-only agents (HANDOFF.md, WEB_AGENT_PROMPT.md, PROJECT_TREE.txt, and optional CHANGES.diff with --include-diff). `resume` reads the local state back
 without changing anything. Since `0.11.0-beta` their JSON results include a read-only
 `git.sync` block and a top-level `warnings` array so unpushed work is visible in the handoff
 evidence:
