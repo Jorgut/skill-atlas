@@ -20,6 +20,7 @@ import disk_scan
 import sync_setup
 import sync_helper
 import start_guide
+import task_lease
 import handoff_advisor
 import project_roots
 import feedback_loop
@@ -948,6 +949,42 @@ def add_agents_commands(subparsers: argparse._SubParsersAction) -> None:
     route.set_defaults(handler=handle_agents_route)
 
 
+def handle_task(args: argparse.Namespace) -> None:
+    try:
+        result = task_lease.run(args)
+    except task_lease.LeaseError as exc:
+        print(f"Skill Atlas task lease refused: {exc}", file=sys.stderr)
+        raise SystemExit(2) from None
+    if args.format == "json":
+        json_print(result)
+    else:
+        task_lease.emit_markdown(result)
+
+
+def add_task_commands(subparsers: argparse._SubParsersAction) -> None:
+    task = subparsers.add_parser(
+        "task", help="Advisory task leases for multi-agent and multi-person work."
+    )
+    actions = task.add_subparsers(dest="task_action", required=True)
+    lease = actions.add_parser("lease", help="Acquire, renew, release, inspect or list task leases.")
+    lease_actions = lease.add_subparsers(dest="lease_action", required=True)
+    acquire_parser = lease_actions.add_parser("acquire", help="Acquire or renew a task lease.")
+    task_lease.add_arguments(acquire_parser)
+    acquire_parser.set_defaults(handler=handle_task)
+    renew_parser = lease_actions.add_parser("renew", help="Renew an unexpired lease owned by this agent.")
+    task_lease.add_arguments(renew_parser)
+    renew_parser.set_defaults(handler=handle_task)
+    release_parser = lease_actions.add_parser("release", help="Release a lease owned by this agent.")
+    task_lease.add_release_arguments(release_parser)
+    release_parser.set_defaults(handler=handle_task)
+    status_parser = lease_actions.add_parser("status", help="Inspect one task lease.")
+    task_lease.add_status_arguments(status_parser)
+    status_parser.set_defaults(handler=handle_task)
+    list_parser = lease_actions.add_parser("list", help="List task leases.")
+    task_lease.add_list_arguments(list_parser)
+    list_parser.set_defaults(handler=handle_task)
+
+
 def handle_projects(args: argparse.Namespace) -> None:
     result = project_roots.run(args)
     if args.format == "json":
@@ -1220,6 +1257,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     add_agents_commands(subparsers)
     add_disk_commands(subparsers)
     add_project_commands(subparsers)
+    add_task_commands(subparsers)
     add_message_commands(subparsers)
     add_handoff_advice_command(subparsers)
     add_feedback_commands(subparsers)
