@@ -904,7 +904,11 @@ def add_agent_commands(subparsers: argparse._SubParsersAction) -> None:
 
 
 def handle_agents(args: argparse.Namespace) -> None:
-    result = agent_environments.run(args)
+    try:
+        result = agent_environments.run(args)
+    except agent_environments.AgentConfigError as exc:
+        print(f"Skill Atlas agents scan refused: {exc}", file=sys.stderr)
+        raise SystemExit(2) from None
     if args.format == "json":
         json_print(result)
     else:

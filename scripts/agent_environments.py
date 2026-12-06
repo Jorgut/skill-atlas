@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -69,6 +70,89 @@ def _documented(relative: str, env_var: str | None = None, env_suffix: str = "")
 
 def _candidate(relative: str, env_var: str | None = None, env_suffix: str = "") -> PathSpec:
     return PathSpec(relative, CANDIDATE, env_var, env_suffix)
+
+
+DEFAULT_AGENTS_FILE = ".config/skill-atlas/agents.json"
+
+
+class AgentConfigError(ValueError):
+    """A user-supplied agent catalog is malformed."""
+
+
+def _custom_path_spec(value: Any, field: str) -> PathSpec:
+    if isinstance(value, str):
+        return PathSpec(value, CANDIDATE)
+    if not isinstance(value, dict):
+        raise AgentConfigError(f"{field} entries must be strings or objects")
+    relative = value.get("relative")
+    if not isinstance(relative, str) or not relative.strip():
+        raise AgentConfigError(f"{field} entries need a non-empty 'relative' path")
+    evidence = value.get("evidence", CANDIDATE)
+    if evidence not in (DOCUMENTED, CANDIDATE):
+        raise AgentConfigError(f"{field} evidence must be 'documented' or 'candidate'")
+    env_var = value.get("env_var")
+    if env_var is not None and not isinstance(env_var, str):
+        raise AgentConfigError(f"{field} env_var must be a string")
+    env_suffix = value.get("env_suffix", "")
+    if not isinstance(env_suffix, str):
+        raise AgentConfigError(f"{field} env_suffix must be a string")
+    return PathSpec(relative, evidence, env_var, env_suffix)
+
+
+def _custom_path_list(value: Any, field: str) -> tuple[PathSpec, ...]:
+    if value is None:
+        return ()
+    if not isinstance(value, list):
+        raise AgentConfigError(f"{field} must be a list")
+    return tuple(_custom_path_spec(item, field) for item in value)
+
+
+def _custom_tool_spec(raw: Any, index: int) -> ToolSpec:
+    if not isinstance(raw, dict):
+        raise AgentConfigError(f"agents[{index}] must be an object")
+    tool_id = raw.get("id")
+    name = raw.get("name")
+    if not isinstance(tool_id, str) or not tool_id.strip():
+        raise AgentConfigError(f"agents[{index}] needs a non-empty string id")
+    if not isinstance(name, str) or not name.strip():
+        raise AgentConfigError(f"agents[{index}] needs a non-empty string name")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", tool_id.strip()):
+        raise AgentConfigError(f"agents[{index}] id must use letters, numbers, dots, dashes or underscores")
+    executables = raw.get("executables", [])
+    home_env_vars = raw.get("home_env_vars", [])
+    for field, values in (("executables", executables), ("home_env_vars", home_env_vars)):
+        if not isinstance(values, list) or not all(isinstance(v, str) and v for v in values):
+            raise AgentConfigError(f"agents[{index}] {field} must be a list of non-empty strings")
+    return ToolSpec(
+        id=tool_id.strip(),
+        name=name.strip(),
+        executables=tuple(executables),
+        home_env_vars=tuple(home_env_vars),
+        roots=_custom_path_list(raw.get("roots"), "roots"),
+        instruction_entries=_custom_path_list(raw.get("instruction_entries"), "instruction_entries"),
+        project_rules=_custom_path_list(raw.get("project_rules"), "project_rules"),
+        skill_roots=_custom_path_list(raw.get("skill_roots"), "skill_roots"),
+    )
+
+
+def load_agents_file(path: Path) -> tuple[ToolSpec, ...]:
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise AgentConfigError(f"Agent catalog is unreadable: {path}") from exc
+    if isinstance(data, dict):
+        data = data.get("agents")
+    if not isinstance(data, list):
+        raise AgentConfigError("Agent catalog must be a JSON list or an object with an 'agents' list")
+    return tuple(_custom_tool_spec(item, index) for index, item in enumerate(data))
+
+
+def merged_catalog(custom: tuple[ToolSpec, ...] = ()) -> tuple[ToolSpec, ...]:
+    """Append custom tools, letting a custom entry replace a built-in id."""
+    replace = {spec.id: spec for spec in custom}
+    merged = [replace.get(spec.id, spec) for spec in CATALOG]
+    merged.extend(spec for spec in custom if spec.id not in {item.id for item in CATALOG})
+    return tuple(merged)
 
 
 # Only entries explicitly described in this repository's docs are marked
@@ -283,7 +367,10 @@ def _expand(spec: PathSpec, home: Path, environ: dict[str, str]) -> Path:
     if env_value:
         base = _normalize(Path(env_value))
         return base / spec.env_suffix if spec.env_suffix else base
-    return home / spec.relative
+    relative = Path(spec.relative).expanduser()
+    if relative.is_absolute():
+        return _normalize(relative)
+    return home / relative
 
 
 def _readable(path: Path) -> bool:
@@ -514,16 +601,16 @@ def _read_manifest(copy_dir: Path) -> tuple[str | None, bool]:
 EXTRA_COPY_ROOTS = (_candidate(".cc-switch/skills"),)
 
 
-def _copy_roots() -> tuple[PathSpec, ...]:
+def _copy_roots(agents: tuple[ToolSpec, ...] = CATALOG) -> tuple[PathSpec, ...]:
     roots: list[PathSpec] = list(EXTRA_COPY_ROOTS)
-    for spec in CATALOG:
+    for spec in agents:
         roots.extend(spec.skill_roots)
     return tuple(roots)
 
 
-def _skill_atlas_copies(home: Path, environ: dict[str, str]) -> list[dict[str, Any]]:
+def _skill_atlas_copies(home: Path, environ: dict[str, str], agents: tuple[ToolSpec, ...] = CATALOG) -> list[dict[str, Any]]:
     groups: dict[str, dict[str, Any]] = {}
-    for path_spec in _copy_roots():
+    for path_spec in _copy_roots(agents):
         root = _expand(path_spec, home, environ)
         copy_dir = root / SKILL_ATLAS
         if not (_safe_exists(copy_dir) or _safe_is_symlink(copy_dir)):
@@ -551,7 +638,7 @@ def _skill_atlas_copies(home: Path, environ: dict[str, str]) -> list[dict[str, A
     return copies
 
 
-def scan(home: Path, environ: dict[str, str], project: Path | None = None) -> dict[str, Any]:
+def scan(home: Path, environ: dict[str, str], project: Path | None = None, agents: tuple[ToolSpec, ...] | None = None) -> dict[str, Any]:
     """Return a read-only snapshot of local coding-agent tool evidence.
 
     ``home`` and ``project`` are normalized with ``resolve(strict=False)``.
@@ -560,15 +647,16 @@ def scan(home: Path, environ: dict[str, str], project: Path | None = None) -> di
     """
     home = _normalize(Path(home))
     project = _normalize(Path(project)) if project is not None else None
-    preliminary = [_scan_tool(spec, home, environ, project) for spec in CATALOG]
+    catalog = agents if agents is not None else CATALOG
+    preliminary = [_scan_tool(spec, home, environ, project) for spec in catalog]
     shared = _shared_skill_roots(preliminary)
     shared_paths = {
         _posix(_normalize(Path(item["path"]))) for item in shared
     }
     tools = [
-        _scan_tool(spec, home, environ, project, shared_paths) for spec in CATALOG
+        _scan_tool(spec, home, environ, project, shared_paths) for spec in catalog
     ]
-    copies = _skill_atlas_copies(home, environ)
+    copies = _skill_atlas_copies(home, environ, catalog)
     versions = sorted({copy["version"] for copy in copies if copy["version"]})
     return {
         "schema_version": SCHEMA_VERSION,
@@ -592,11 +680,20 @@ def scan(home: Path, environ: dict[str, str], project: Path | None = None) -> di
 
 def run(args: argparse.Namespace) -> dict[str, Any]:
     project_value = getattr(args, "project", None)
-    return scan(
-        Path(args.home),
+    home = Path(args.home)
+    explicit = getattr(args, "agents_file", None)
+    default_file = home / DEFAULT_AGENTS_FILE
+    agents_path = Path(explicit).expanduser() if explicit else (default_file if default_file.is_file() else None)
+    custom = load_agents_file(agents_path) if agents_path else ()
+    result = scan(
+        home,
         dict(os.environ),
         Path(project_value) if project_value else None,
+        merged_catalog(custom),
     )
+    result["scan"]["agents_file"] = str(agents_path) if agents_path else None
+    result["scan"]["custom_agents"] = [spec.id for spec in custom]
+    return result
 
 
 def _emit_evidence_markdown(tool: dict[str, Any]) -> None:
@@ -689,13 +786,17 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--home", default=str(Path.home()), help="User home directory to scan.")
     parser.add_argument("--project", help="Optional project directory whose rule files are reported.")
     parser.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    parser.add_argument("--agents-file", help="Optional JSON catalog of additional agent tools. Defaults to ~/.config/skill-atlas/agents.json when present.")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     add_arguments(parser)
     args = parser.parse_args()
-    result = run(args)
+    try:
+        result = run(args)
+    except AgentConfigError as exc:
+        parser.error(str(exc))
     if args.format == "json":
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:

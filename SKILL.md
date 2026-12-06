@@ -19,7 +19,7 @@ Choose the workflow from the request:
 - public-market freshness or a reviewed shared market snapshot: run market
 - recurring competitor comparison with historical differences: run monitor
 - cross-agent rules, project context, or handoff setup: read the cross-agent context workflow below
-- inspect which local agent tools, rule roots, skill roots, or Skill Atlas copies exist: run `agents scan` (read-only)
+- inspect which local agent tools, rule roots, skill roots, or Skill Atlas copies exist: run `agents scan` (read-only); add any tool with a custom `~/.config/skill-atlas/agents.json` catalog
 - duplicated project copies, divergent `AGENTS.md`/`CLAUDE.md`/state docs, or nested project roots: run `projects audit` (read-only)
 - large agent homes, caches, sessions, plugins, project media, build artifacts, Git objects, or disk pressure: run `disk scan` (read-only)
 - handing a compact review or action request to a local agent: read Agent Handoff Messages below
