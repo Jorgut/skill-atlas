@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import subprocess
 import tempfile
 import time
@@ -21,6 +22,9 @@ from typing import Any
 TASK_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
 REMOTE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 STATE_DIR = ".agent-state"
+CHECKPOINT_SCHEMA_VERSION = 2
+UNTRACKED_HASH_LIMIT = 8 * 1024 * 1024
+MAX_SNAPSHOT_LIST = 500
 
 
 class HandoffError(ValueError):
@@ -154,6 +158,189 @@ def _mirror_warning(mirror: dict[str, Any]) -> str | None:
                 f"{mirror['mirror_only_commits']} backup-only, as of last fetch); "
                 f"review before continuing")
     return None
+
+
+def git_bytes(root: Path, *args: str) -> bytes:
+    """Run one Git command and return raw bytes, for binary-safe patches."""
+    result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=False)
+    if result.returncode:
+        raise HandoffError(f"Git command failed: {' '.join(args)}")
+    return result.stdout
+
+
+def status_entries(root: Path) -> list[tuple[str, str]]:
+    """Return ``(XY, path)`` for every change Git reports, minus local state."""
+    raw = git_bytes(root, "status", "--porcelain=v1", "-z", "--untracked-files=all")
+    entries: list[tuple[str, str]] = []
+    fields = raw.split(b"\0")
+    index = 0
+    while index < len(fields):
+        item = fields[index]
+        index += 1
+        if len(item) < 4:
+            continue
+        status = item[:2].decode("ascii", "replace")
+        path = item[3:].decode("utf-8", "surrogateescape")
+        if status[0] in "RC":
+            index += 1  # original path of a rename or copy
+        if path.startswith(f"{STATE_DIR}/"):
+            continue
+        entries.append((status, path))
+    return entries
+
+
+def _path_digest(path: Path, limit: int) -> tuple[str | None, str]:
+    """Hash one untracked path without following symlinks or reading huge files."""
+    try:
+        details = path.lstat()
+    except OSError:
+        return None, "missing"
+    if stat.S_ISLNK(details.st_mode):
+        try:
+            target = os.readlink(path)
+        except OSError:
+            return None, "unreadable"
+        return hashlib.sha256(target.encode("utf-8", "surrogateescape")).hexdigest(), "symlink-target"
+    if not stat.S_ISREG(details.st_mode):
+        return None, "not-a-regular-file"
+    if details.st_size > limit:
+        return None, "over-limit"
+    digest = hashlib.sha256()
+    try:
+        with path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+    except OSError:
+        return None, "unreadable"
+    return digest.hexdigest(), "hashed"
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def snapshot_state(root: Path) -> dict[str, Any]:
+    """Build a versioned, verifiable fingerprint of the working tree.
+
+    A Git tree hash describes committed content only. This snapshot records the
+    branch, commit, staged and unstaged patches, and the content of untracked
+    files. The coverage block states what is and is not included.
+    """
+    entries = status_entries(root)
+    staged = [{"path": path, "status": status[0]} for status, path in entries
+              if status[0] in "MADRC"]
+    unstaged = [{"path": path, "status": status[1]} for status, path in entries
+                if status[1] in "MD"]
+    untracked: list[dict[str, Any]] = []
+    not_hashed: list[str] = []
+    for status, path in entries:
+        if status != "??":
+            continue
+        digest, kind = _path_digest(root / path, UNTRACKED_HASH_LIMIT)
+        try:
+            size = (root / path).lstat().st_size
+        except OSError:
+            size = None
+        untracked.append({"path": path, "bytes": size, "sha256": digest, "state": kind})
+        if digest is None:
+            not_hashed.append(path)
+    index_patch = git_bytes(root, "diff", "--binary", "--cached", "HEAD")
+    worktree_patch = git_bytes(root, "diff", "--binary")
+    untracked_material = json.dumps(
+        sorted([item["path"], item["bytes"], item["sha256"]] for item in untracked),
+        ensure_ascii=False,
+    ).encode("utf-8")
+    digests = {
+        "index": _sha256(index_patch),
+        "worktree": _sha256(worktree_patch),
+        "untracked": _sha256(untracked_material),
+        "status": _sha256("\n".join(sorted(f"{status} {path}" for status, path in entries)).encode("utf-8")),
+    }
+    try:
+        branch = git(root, "symbolic-ref", "--short", "HEAD")
+    except HandoffError:
+        branch = "DETACHED"
+    commit = git(root, "rev-parse", "HEAD")
+    head_tree = git(root, "rev-parse", "HEAD^{tree}")
+    common = Path(git(root, "rev-parse", "--git-common-dir"))
+    common_path = (common if common.is_absolute() else root / common).resolve()
+    linked = common_path != (root / ".git").resolve()
+    identity = "\0".join([commit, head_tree, digests["index"], digests["worktree"], digests["untracked"]])
+    return {
+        "schema_version": CHECKPOINT_SCHEMA_VERSION,
+        "snapshot_id": _sha256(identity.encode("utf-8")),
+        "branch": branch,
+        "commit": commit,
+        "head_tree": head_tree,
+        "worktree": str(root),
+        "git_common_dir": str(common_path),
+        "linked_worktree": linked,
+        "changes": {
+            "tracked_staged": staged[:MAX_SNAPSHOT_LIST],
+            "tracked_unstaged": unstaged[:MAX_SNAPSHOT_LIST],
+            "untracked": untracked[:MAX_SNAPSHOT_LIST],
+            "counts": {
+                "staged": len(staged),
+                "unstaged": len(unstaged),
+                "untracked": len(untracked),
+                "total": len(entries),
+            },
+            "truncated": any(len(items) > MAX_SNAPSHOT_LIST
+                             for items in (staged, unstaged, untracked)),
+        },
+        "digests": digests,
+        "coverage": {
+            "includes": [
+                "committed tree (commit and tree hash)",
+                "staged content (index vs HEAD patch)",
+                "unstaged content (worktree vs index patch)",
+                f"untracked file content up to {UNTRACKED_HASH_LIMIT} bytes",
+            ],
+            "excludes": [
+                "ignored files (.gitignore)",
+                "submodule worktree contents",
+                STATE_DIR,
+                "untracked files above the size limit",
+                "file modes, timestamps and ownership",
+            ],
+            "untracked_hash_limit_bytes": UNTRACKED_HASH_LIMIT,
+            "untracked_not_hashed": not_hashed[:MAX_SNAPSHOT_LIST],
+            "notes": [
+                "A Git tree hash is not a working-tree fingerprint",
+                "Symlinks are hashed by target text, never followed",
+            ],
+        },
+    }
+
+
+def snapshot_diff(previous: dict[str, Any], current: dict[str, Any]) -> dict[str, Any]:
+    """Compare two snapshots by path, reporting per-class additions and removals."""
+    def by_path(items: list[dict[str, Any]] | None) -> dict[str, dict[str, Any]]:
+        return {item["path"]: item for item in items or []}
+
+    changes: dict[str, Any] = {}
+    for klass in ("tracked_staged", "tracked_unstaged", "untracked"):
+        before = by_path((previous.get("changes") or {}).get(klass))
+        after = by_path((current.get("changes") or {}).get(klass))
+        added = sorted(set(after) - set(before))
+        removed = sorted(set(before) - set(after))
+        modified = sorted(
+            path for path in set(before) & set(after)
+            if before[path].get("sha256") != after[path].get("sha256")
+            or before[path].get("status") != after[path].get("status")
+        )
+        changes[klass] = {
+            "counts": {"added": len(added), "removed": len(removed), "modified": len(modified)},
+            "added": added[:20],
+            "removed": removed[:20],
+            "modified": modified[:20],
+        }
+    return {
+        "consistent": previous.get("snapshot_id") == current.get("snapshot_id"),
+        "previous_snapshot_id": previous.get("snapshot_id"),
+        "current_snapshot_id": current.get("snapshot_id"),
+        "changes": changes,
+    }
 
 
 def sync_status(root: Path, mirror_remotes: tuple[str, ...] = ()) -> dict[str, Any]:
@@ -763,8 +950,9 @@ def write_checkpoint(args: argparse.Namespace) -> dict[str, Any]:
         raise HandoffError("A passed or failed test result requires --test-command")
     git_state = fingerprint(root)
     git_state["sync"] = sync_status(root)
+    snapshot = snapshot_state(root)
     state = {
-        "schema_version": 1,
+        "schema_version": CHECKPOINT_SCHEMA_VERSION,
         "project": str(root),
         "task": args.task,
         "kind": args.command,
@@ -775,6 +963,7 @@ def write_checkpoint(args: argparse.Namespace) -> dict[str, Any]:
         "remaining": args.remaining or [],
         "next_action": args.next_action,
         "git": git_state,
+        "snapshot": snapshot,
         "tests": {
             "command": args.test_command,
             "result": args.test_result,
@@ -822,18 +1011,28 @@ def inspect_checkpoint(args: argparse.Namespace) -> dict[str, Any]:
         checkpoint = json.loads(target.read_text(encoding="utf-8"))
     except (ValueError, OSError) as exc:
         raise HandoffError("Checkpoint file is invalid or unreadable") from exc
-    if checkpoint.get("schema_version") != 1 or checkpoint.get("task") != args.task:
+    version = checkpoint.get("schema_version")
+    if version not in (1, 2) or checkpoint.get("task") != args.task:
         raise HandoffError("Checkpoint schema or task does not match")
     current = fingerprint(root)
     current["sync"] = sync_status(root)
     previous = checkpoint.get("git") or {}
     changed = [field for field in ("branch", "commit", "working_tree_changes", "working_tree_digest", "content_digest")
                if current.get(field) != previous.get(field)]
-    return {"status": "review-required" if changed else "checkpoint-consistent",
-            "state_file": str(target), "changed_fields": changed,
-            "checkpoint": checkpoint, "current_git": current,
-            "warnings": current["sync"]["warnings"],
-            "notes": "Read-only inspection. Recheck files, issue and tests; no agent execution started"}
+    result = {"status": "review-required" if changed else "checkpoint-consistent",
+              "state_file": str(target), "changed_fields": changed,
+              "checkpoint": checkpoint, "current_git": current,
+              "warnings": current["sync"]["warnings"],
+              "notes": "Read-only inspection. Recheck files, issue and tests; no agent execution started"}
+    if version == 2 and isinstance(checkpoint.get("snapshot"), dict):
+        snapshot = snapshot_state(root)
+        diff = snapshot_diff(checkpoint["snapshot"], snapshot)
+        result["snapshot"] = snapshot
+        result["snapshot_diff"] = diff
+        if not diff["consistent"]:
+            result["changed_fields"] = changed + ["snapshot"]
+            result["status"] = "review-required"
+    return result
 
 
 def run(args: argparse.Namespace) -> dict[str, Any]:
@@ -849,9 +1048,22 @@ def emit_markdown(result: dict[str, Any]) -> None:
         print(f"- agent: {checkpoint['agent']}")
         print(f"- branch: {checkpoint['git']['branch']}")
         print(f"- commit: {checkpoint['git']['commit']}")
+        snapshot = result.get("snapshot") or checkpoint.get("snapshot") or {}
+        if snapshot.get("snapshot_id"):
+            counts = (snapshot.get("changes") or {}).get("counts") or {}
+            label = "current snapshot" if "snapshot_diff" in result else "snapshot"
+            print(f"- {label}: {snapshot['snapshot_id'][:12]} "
+                  f"(staged {counts.get('staged', 0)}, unstaged {counts.get('unstaged', 0)}, "
+                  f"untracked {counts.get('untracked', 0)})")
         print(f"- next: {checkpoint['next_action']}")
     for warning in result.get("warnings") or []:
         print(f"- warning: {warning}")
+    diff = result.get("snapshot_diff")
+    if diff and not diff["consistent"]:
+        for klass, detail in diff["changes"].items():
+            counts = detail["counts"]
+            if any(counts.values()):
+                print(f"- {klass}: +{counts['added']} -{counts['removed']} ~{counts['modified']}")
     if result.get("changed_fields"):
         print(f"- mismatches: {', '.join(result['changed_fields'])}")
     if result.get("notes"):

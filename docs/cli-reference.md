@@ -212,6 +212,21 @@ each warning, and the read-only note. JSON returns
 `{status: "ok", project, git: {...}, warnings, notes}`; the `git` object also carries
 `commit` (the current HEAD) for callers that deduplicate state.
 
+Since checkpoint schema version 2, the record also carries a `snapshot` block:
+
+- `snapshot_id` — content address over commit, tree, index patch, worktree patch and untracked content;
+- `changes` — `tracked_staged`, `tracked_unstaged`, `untracked` (path, bytes, SHA-256), and `counts`;
+- `digests` — `index`, `worktree`, `untracked`, `status`;
+- `worktree`, `git_common_dir`, `linked_worktree`;
+- `coverage` — included and excluded classes (ignored files, submodule contents, `.agent-state`,
+  oversized untracked files, timestamps), the untracked hash limit, and any path that was not hashed.
+
+`resume` accepts schema 1 and 2. For schema 2 it recomputes the snapshot, compares ids, reports
+per-class added/removed/modified paths in `snapshot_diff`, and appends `snapshot` to `changed_fields`
+when the id differs. Schema 1 records keep the previous five-field comparison and never produce a
+`snapshot` block. A `snapshot_id` is not a Git tree hash: it covers the working tree, not only the
+committed tree.
+
 `checkpoint`/`handoff` results carry `checkpoint.git.sync` with the same fields plus the top-level
 `warnings`; `resume` returns `current_git.sync` and current warnings. The saved checkpoint under
 `.agent-state/tasks/<task>.json` embeds `git.sync` in its `git` object. No command fetches, pushes,
