@@ -191,6 +191,9 @@ only when the tool's own documentation names that path. Runtime loading is still
 not verified. The scan result records `scan.agents_file` and
 `scan.custom_agents` so a report is reproducible.
 
+> For an agent-selection suggestion based on user-declared quota and
+> capabilities, see [Agent routing](agent-routing.md).
+
 ## Reading the report
 
 Markdown output has these sections:

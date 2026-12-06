@@ -529,5 +529,26 @@ class AgentEnvironmentScanTests(unittest.TestCase):
         with self.assertRaises(agent_environments.AgentConfigError):
             agent_environments.load_agents_file(config)
 
+    def test_route_prefers_available_fallback_after_exhaustion(self) -> None:
+        profiles = [
+            {"id": "codex", "name": "Codex", "mode": "paid", "capabilities": ["code"], "priority": 1, "quota_state": "exhausted", "reset_at": None},
+            {"id": "opencode", "name": "OpenCode", "mode": "free", "capabilities": ["code"], "priority": 2, "quota_state": "available", "reset_at": None},
+            {"id": "claude", "name": "Claude Code", "mode": "paid", "capabilities": ["review"], "priority": 3, "quota_state": "available", "reset_at": None},
+        ]
+        result = agent_environments.route_profiles(profiles, ("code",), current="codex")
+        self.assertEqual(result["suggested"]["id"], "opencode")
+        self.assertEqual(result["current"]["id"], "codex")
+        self.assertEqual([item["id"] for item in result["exhausted"]], ["codex"])
+        self.assertTrue(any(item["id"] == "claude" for item in result["missing_capability"]))
+
+    def test_route_quota_reset_at_becomes_available(self) -> None:
+        profiles = [{"id": "codex", "name": "Codex", "mode": "paid", "capabilities": ["code"],
+                     "priority": 1, "quota_state": "exhausted", "reset_at": "2999-01-01T00:00:00+00:00"}]
+        result = agent_environments.route_profiles(profiles, ("code",))
+        self.assertIsNone(result["suggested"])
+        profiles[0]["reset_at"] = "2000-01-01T00:00:00+00:00"
+        result = agent_environments.route_profiles(profiles, ("code",))
+        self.assertEqual(result["suggested"]["id"], "codex")
+
 if __name__ == "__main__":
     unittest.main()

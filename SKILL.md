@@ -20,6 +20,7 @@ Choose the workflow from the request:
 - recurring competitor comparison with historical differences: run monitor
 - cross-agent rules, project context, or handoff setup: read the cross-agent context workflow below
 - inspect which local agent tools, rule roots, skill roots, or Skill Atlas copies exist: run `agents scan` (read-only); add any tool with a custom `~/.config/skill-atlas/agents.json` catalog
+- choose a fallback agent after quota exhaustion: run `agents route` against a user-maintained routing profile; it suggests, never logs in or switches accounts
 - duplicated project copies, divergent `AGENTS.md`/`CLAUDE.md`/state docs, or nested project roots: run `projects audit` (read-only)
 - large agent homes, caches, sessions, plugins, project media, build artifacts, Git objects, or disk pressure: run `disk scan` (read-only)
 - handing a compact review or action request to a local agent: read Agent Handoff Messages below
@@ -180,7 +181,8 @@ skill-atlas
 │   ├── notify     opt-in sync notification; silent when clean, never pushes
 │   └── helper     optional macOS menu-bar helper; opt-in, no notification permission
 ├── agents
-│   └── scan       read-only local evidence for agent tools, rules, and skills
+│   ├── scan       read-only local evidence for agent tools, rules, and skills
+│   └── route      suggest an available agent from a user routing profile
 ├── disk
 │   └── scan       read-only audit of agent, cache and project disk usage
 ├── projects

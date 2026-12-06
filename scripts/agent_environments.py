@@ -73,6 +73,7 @@ def _candidate(relative: str, env_var: str | None = None, env_suffix: str = "") 
 
 
 DEFAULT_AGENTS_FILE = ".config/skill-atlas/agents.json"
+DEFAULT_ROUTING_FILE = ".config/skill-atlas/routing.json"
 
 
 class AgentConfigError(ValueError):
@@ -145,6 +146,183 @@ def load_agents_file(path: Path) -> tuple[ToolSpec, ...]:
     if not isinstance(data, list):
         raise AgentConfigError("Agent catalog must be a JSON list or an object with an 'agents' list")
     return tuple(_custom_tool_spec(item, index) for index, item in enumerate(data))
+
+
+class RoutingConfigError(ValueError):
+    """A user-supplied routing profile file is malformed."""
+
+
+def _parse_routing_time(value: Any, field: str) -> datetime | None:
+    if value in (None, ""):
+        return None
+    if not isinstance(value, str):
+        raise RoutingConfigError(f"{field} must be an ISO 8601 string or null")
+    text = value.strip().replace("Z", "+00:00")
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError as exc:
+        raise RoutingConfigError(f"{field} is not valid ISO 8601: {value}") from exc
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def load_routing_file(path: Path) -> list[dict[str, Any]]:
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise RoutingConfigError(f"Routing profile is unreadable: {path}") from exc
+    if isinstance(data, dict):
+        data = data.get("agents")
+    if not isinstance(data, list):
+        raise RoutingConfigError("Routing profile must be a JSON list or an object with an 'agents' list")
+    profiles: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for index, raw in enumerate(data):
+        if not isinstance(raw, dict):
+            raise RoutingConfigError(f"agents[{index}] must be an object")
+        profile_id = raw.get("id")
+        name = raw.get("name")
+        if not isinstance(profile_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", profile_id.strip()):
+            raise RoutingConfigError(f"agents[{index}] needs a valid string id")
+        profile_id = profile_id.strip()
+        if profile_id in seen:
+            raise RoutingConfigError(f"duplicate routing profile id: {profile_id}")
+        seen.add(profile_id)
+        if not isinstance(name, str) or not name.strip():
+            raise RoutingConfigError(f"agents[{index}] needs a non-empty string name")
+        mode = raw.get("mode", "unknown")
+        if mode not in ("paid", "free", "unknown"):
+            raise RoutingConfigError(f"agents[{index}] mode must be paid, free or unknown")
+        capabilities = raw.get("capabilities", [])
+        if not isinstance(capabilities, list) or not all(isinstance(item, str) and item for item in capabilities):
+            raise RoutingConfigError(f"agents[{index}] capabilities must be a list of strings")
+        priority = raw.get("priority", 100)
+        if not isinstance(priority, (int, float)) or isinstance(priority, bool):
+            raise RoutingConfigError(f"agents[{index}] priority must be a number")
+        quota = raw.get("quota", {})
+        if not isinstance(quota, dict):
+            raise RoutingConfigError(f"agents[{index}] quota must be an object")
+        quota_state = quota.get("state", "unknown")
+        if quota_state not in ("available", "exhausted", "unknown"):
+            raise RoutingConfigError(f"agents[{index}] quota.state must be available, exhausted or unknown")
+        reset_at = _parse_routing_time(quota.get("reset_at"), f"agents[{index}].quota.reset_at")
+        profiles.append({
+            "id": profile_id,
+            "name": name.strip(),
+            "mode": mode,
+            "capabilities": capabilities,
+            "priority": float(priority),
+            "quota_state": quota_state,
+            "reset_at": reset_at.isoformat() if reset_at else None,
+        })
+    return profiles
+
+
+def route_profiles(
+    profiles: list[dict[str, Any]],
+    capabilities: tuple[str, ...] = (),
+    current: str | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    now = now or datetime.now(timezone.utc)
+    needed = tuple(item for item in capabilities if item)
+    ranked: list[dict[str, Any]] = []
+    exhausted: list[dict[str, Any]] = []
+    missing: list[dict[str, Any]] = []
+    for profile in profiles:
+        if needed and not all(item in profile["capabilities"] for item in needed):
+            missing.append({"id": profile["id"], "name": profile["name"],
+                            "reason": f"missing capability: {', '.join(item for item in needed if item not in profile['capabilities'])}"})
+            continue
+        reset_at = profile.get("reset_at")
+        available = profile["quota_state"] != "exhausted"
+        if profile["quota_state"] == "exhausted" and reset_at:
+            try:
+                available = datetime.fromisoformat(reset_at) <= now
+            except ValueError:
+                available = False
+        item = {**profile, "available": available}
+        if available:
+            ranked.append(item)
+        else:
+            exhausted.append(item)
+    ranked.sort(key=lambda item: (item["priority"], {"free": 0, "unknown": 1, "paid": 2}[item["mode"]], item["id"]))
+    suggested = ranked[0] if ranked else None
+    current_profile = next((item for item in profiles if item["id"] == current), None)
+    return {
+        "status": "ok",
+        "needed_capabilities": list(needed),
+        "current": current_profile,
+        "suggested": suggested,
+        "ranked": ranked,
+        "exhausted": exhausted,
+        "missing_capability": missing,
+        "notes": [
+            "Routing is a suggestion only; Skill Atlas does not log in, switch accounts or verify provider quota.",
+            "Quota state and reset times are user-declared, not fetched from providers.",
+            "Free/paid labels are user-declared and do not imply quality or availability.",
+        ],
+    }
+
+
+def route_command(args: argparse.Namespace) -> dict[str, Any]:
+    explicit = getattr(args, "routing_file", None)
+    default = Path.home() / DEFAULT_ROUTING_FILE
+    path = Path(explicit).expanduser() if explicit else (default if default.is_file() else None)
+    if path is None:
+        raise RoutingConfigError(
+            f"No routing profile found; create {default} or pass --routing-file"
+        )
+    profiles = load_routing_file(path)
+    result = route_profiles(profiles, tuple(getattr(args, "capability", []) or []), getattr(args, "current", None))
+    result["routing_file"] = str(path)
+    return result
+
+
+def emit_routing_markdown(result: dict[str, Any]) -> None:
+    print("# Skill Atlas Agent Routing")
+    print()
+    print(f"- routing file: `{result.get('routing_file', '')}`")
+    print(f"- needed: `{', '.join(result['needed_capabilities']) or 'any'}`")
+    current = result.get("current")
+    print(f"- current: `{current['name'] if current else 'not set'}`")
+    suggested = result.get("suggested")
+    print()
+    print("## Suggested")
+    print()
+    if suggested:
+        print(f"- **{suggested['name']}** (`{suggested['id']}`) · {suggested['mode']} · priority {suggested['priority']:g}")
+    else:
+        print("- none available")
+    print()
+    print("## Ranked")
+    print()
+    if result["ranked"]:
+        for item in result["ranked"]:
+            print(f"- {item['name']} (`{item['id']}`) · {item['mode']} · quota {item['quota_state']} · priority {item['priority']:g}")
+    else:
+        print("- none")
+    print()
+    print("## Exhausted")
+    print()
+    if result["exhausted"]:
+        for item in result["exhausted"]:
+            reset = f" · reset {item['reset_at']}" if item.get("reset_at") else ""
+            print(f"- {item['name']} (`{item['id']}`){reset}")
+    else:
+        print("- none")
+    print()
+    print("## Missing capability")
+    print()
+    if result["missing_capability"]:
+        for item in result["missing_capability"]:
+            print(f"- {item['name']} (`{item['id']}`): {item['reason']}")
+    else:
+        print("- none")
+    print()
+    print("## Notes")
+    print()
+    for note in result["notes"]:
+        print(f"- {note}")
 
 
 def merged_catalog(custom: tuple[ToolSpec, ...] = ()) -> tuple[ToolSpec, ...]:

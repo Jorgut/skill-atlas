@@ -136,6 +136,12 @@ shared physical skill roots, and local Skill Atlas copy versions:
 python3 <skill-root>/scripts/skill_atlas.py agents scan
 python3 <skill-root>/scripts/skill_atlas.py agents scan --project . --format json
 python3 <skill-root>/scripts/skill_atlas.py agents scan --home /path/to/home
+
+# Suggest an available agent from a user-maintained routing profile.
+python3 <skill-root>/scripts/skill_atlas.py agents route --capability code
+
+# Add any tool to the scan through a custom catalog.
+python3 <skill-root>/scripts/skill_atlas.py agents scan --agents-file ./agents.json
 ```
 
 It reads filesystem metadata and local `skill.json` manifests only: it never
@@ -179,7 +185,7 @@ the `apply` result, and limitations.
 
 ## Checkpoints, handoff, and Git sync status
 
-`checkpoint` and `handoff` save task evidence locally under `.agent-state/`; `resume` reads it back
+`checkpoint` and `handoff` save task evidence locally under `.agent-state/`; `--export HANDOFF.md` additionally writes a credential-free Markdown handoff for any agent or person. `resume` reads the local state back
 without changing anything. Since `0.11.0-beta` their JSON results include a read-only
 `git.sync` block and a top-level `warnings` array so unpushed work is visible in the handoff
 evidence:
