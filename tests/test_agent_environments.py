@@ -498,5 +498,36 @@ class AgentEnvironmentScanTests(unittest.TestCase):
         )
 
 
+    def test_custom_agents_file_adds_any_tool(self) -> None:
+        self.write(".custom-agent/AGENTS.md", "# rules\n")
+        self.make_skill(".custom-agent/skills")
+        config = self.home / ".config/skill-atlas/agents.json"
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(json.dumps({"agents": [{
+            "id": "custom-agent",
+            "name": "Custom Agent",
+            "executables": ["custom-agent"],
+            "roots": [".custom-agent"],
+            "instruction_entries": [{"relative": ".custom-agent/AGENTS.md", "evidence": "documented"}],
+            "project_rules": ["AGENTS.md"],
+            "skill_roots": [".custom-agent/skills"],
+        }]}), encoding="utf-8")
+        custom_specs = agent_environments.load_agents_file(config)
+        result = agent_environments.scan(
+            self.home,
+            {"PATH": str(self.bin)},
+            agents=agent_environments.merged_catalog(custom_specs),
+        )
+        custom = self.tool(result, "custom-agent")
+        self.assertEqual(custom["level"], "configured")
+        self.assertTrue(custom["detected"])
+        self.assertEqual(result["summary"]["tools_configured"], 1)
+
+    def test_invalid_custom_agents_file_is_rejected(self) -> None:
+        config = self.home / "bad-agents.json"
+        config.write_text(json.dumps({"agents": [{"id": "bad id", "name": "Bad"}]}), encoding="utf-8")
+        with self.assertRaises(agent_environments.AgentConfigError):
+            agent_environments.load_agents_file(config)
+
 if __name__ == "__main__":
     unittest.main()

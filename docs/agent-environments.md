@@ -82,12 +82,13 @@ python3 <skill-root>/scripts/skill_atlas.py agents scan --home /path/to/home
 |---|---|
 | `--home PATH` | User home directory to scan. Defaults to the current user's home. |
 | `--project PATH` | Optional project directory whose rule files are reported. Without it, `project_rules` stays empty and the output says `project: not scanned`. |
+| `--agents-file PATH` | Optional JSON catalog of additional agent tools. Defaults to `~/.config/skill-atlas/agents.json` when that file exists. |
 | `--format markdown\|json` | Markdown summary (default) or the full result object. |
 
 The scan is not recursive, does not follow arbitrary trees, and does not infer
-project roots. It checks only the fixed paths in its catalog, one additional
-conventional Skill Atlas copy root (`~/.cc-switch/skills`), and executable names
-in `PATH`.
+project roots. It checks the fixed paths in its catalog, paths supplied by a
+custom agent catalog, one additional conventional Skill Atlas copy root
+(`~/.cc-switch/skills`), and executable names in `PATH`.
 
 ## Environment handling
 
@@ -150,6 +151,46 @@ None of these tools has documented paths in this repository yet, so they can be
 Candidate skill roots for these tools (`~/.cursor/skills`, `~/.trae/skills`,
 and so on) are scanned for detection only.
 
+### Custom agent catalogs (any tool)
+
+The built-in catalog is a reviewed list, not a limit on what can be scanned.
+Add tools without changing Skill Atlas code by creating
+`~/.config/skill-atlas/agents.json` or passing `--agents-file PATH`:
+
+```json
+{
+  "agents": [
+    {
+      "id": "my-agent",
+      "name": "My Agent",
+      "executables": ["my-agent"],
+      "home_env_vars": ["MY_AGENT_HOME"],
+      "roots": [{"relative": ".my-agent", "evidence": "candidate"}],
+      "instruction_entries": [
+        {"relative": ".my-agent/AGENTS.md", "evidence": "documented"}
+      ],
+      "project_rules": ["AGENTS.md"],
+      "skill_roots": [
+        {"relative": ".my-agent/skills", "evidence": "candidate"}
+      ]
+    }
+  ]
+}
+```
+
+A path entry can be a string (shorthand for `candidate`) or an object with
+`relative`, optional `evidence` (`documented` or `candidate`), optional
+`env_var`, and optional `env_suffix`. Absolute paths and `~` are accepted in
+`relative` for user-selected locations. An explicit `--agents-file` must exist
+and be valid; the default file is used only when present. A custom tool with the
+same `id` replaces that built-in entry, so users can correct or narrow a
+convention without forking the catalog.
+
+`documented` is a claim about **your** catalog, not a platform-wide fact: use it
+only when the tool's own documentation names that path. Runtime loading is still
+not verified. The scan result records `scan.agents_file` and
+`scan.custom_agents` so a report is reproducible.
+
 ## Reading the report
 
 Markdown output has these sections:
@@ -168,7 +209,7 @@ JSON output has `schema_version` (currently `1`) and:
 
 | Key | Contents |
 |---|---|
-| `scan` | `home`, `project` (or `null`), `generated_at` |
+| `scan` | `home`, `project` (or `null`), `generated_at`, `agents_file`, `custom_agents` |
 | `tools` | Array of tool objects; each has `id`, `name`, `evidence_paths`, `detected`, `executables`, `roots`, `instruction_entries`, `project_rules`, `skill_roots`, `level`, `notes` |
 | `shared_skill_roots` | Array of `{path, tools}` entries |
 | `skill_atlas_copies` | Array of `{path, aliases, is_symlink, target, version, readable}` |

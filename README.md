@@ -616,4 +616,4 @@ The next iteration is scoped in [Evidence-Driven Agent Workflows](docs/roadmap-e
 
 ## Status
 
-Skill Atlas is currently `0.16.5-beta`. Interfaces and platform adapters may change before the stable release.
+Skill Atlas is currently `0.17.0-beta`. Interfaces and platform adapters may change before the stable release.
