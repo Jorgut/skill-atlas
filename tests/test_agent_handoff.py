@@ -64,6 +64,13 @@ class HandoffTests(unittest.TestCase):
         self.assertIn("Do not claim you edited the local repository", prompt)
         self.assertIn("README.md", Path(bundle["files"]["tree"]).read_text(encoding="utf-8"))
 
+    def test_export_does_not_make_resume_stale(self):
+        export = self.project / "HANDOFF.md"
+        web = self.project / ".handoff/web"
+        agent_handoff.run(self.options(export=str(export), web_export=str(web), include_diff=True))
+        resumed = agent_handoff.run(self.options("resume"))
+        self.assertEqual(resumed["status"], "checkpoint-consistent")
+
     def test_checkpoint_exports_portable_handoff(self):
         export = self.project / "HANDOFF.md"
         written = agent_handoff.run(self.options(export=str(export)))

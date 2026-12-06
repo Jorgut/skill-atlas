@@ -53,15 +53,36 @@ def state_path(root: Path, task: str) -> Path:
     return root / STATE_DIR / "tasks" / f"{task}.json"
 
 
-def fingerprint(root: Path) -> dict[str, Any]:
+def _exclude_relatives(root: Path, paths: tuple[str, ...] = ()) -> tuple[str, ...]:
+    relatives: list[str] = []
+    for raw in paths:
+        if not raw:
+            continue
+        path = Path(raw).expanduser()
+        try:
+            relative = path.resolve().relative_to(root.resolve())
+        except (OSError, ValueError):
+            continue
+        relatives.append(relative.as_posix())
+    return tuple(sorted(set(item.strip("/") for item in relatives if item.strip("/"))))
+
+
+def _is_excluded(relative: str, excludes: tuple[str, ...]) -> bool:
+    return any(relative == item or relative.startswith(item.rstrip("/") + "/") for item in excludes)
+
+
+def fingerprint(root: Path, exclude: tuple[str, ...] = ()) -> dict[str, Any]:
     raw = git(root, "status", "--porcelain=v1", "--untracked-files=all")
-    # Exclude only the generated state directory; never discard user modifications.
+    excludes = _exclude_relatives(root, exclude)
+    # Exclude generated state and explicit handoff exports; never discard other user changes.
     entries = [line for line in raw.splitlines() if line and
-               not line[3:].startswith(f"{STATE_DIR}/")]
+               not line[3:].startswith(f"{STATE_DIR}/") and not _is_excluded(line[3:], excludes)]
     normalized = "\n".join(sorted(entries))
     # Status alone misses content changes when file names and M flags are unchanged.
     # Hash Git's tracked patch locally without writing source or secrets to the state file.
-    patch = git(root, "diff", "--binary", "HEAD", "--", ".", ":(exclude).agent-state")
+    diff_args = ["diff", "--binary", "HEAD", "--", ".", ":(exclude).agent-state"]
+    diff_args.extend(f":(exclude){item}" for item in excludes)
+    patch = git(root, *diff_args)
     unstaged_untracked = []
     for line in entries:
         if line.startswith("?? "):
@@ -168,8 +189,9 @@ def git_bytes(root: Path, *args: str) -> bytes:
     return result.stdout
 
 
-def status_entries(root: Path) -> list[tuple[str, str]]:
-    """Return ``(XY, path)`` for every change Git reports, minus local state."""
+def status_entries(root: Path, exclude: tuple[str, ...] = ()) -> list[tuple[str, str]]:
+    """Return ``(XY, path)`` for every change Git reports, minus local state and explicit exports."""
+    excludes = _exclude_relatives(root, exclude)
     raw = git_bytes(root, "status", "--porcelain=v1", "-z", "--untracked-files=all")
     entries: list[tuple[str, str]] = []
     fields = raw.split(b"\0")
@@ -183,7 +205,7 @@ def status_entries(root: Path) -> list[tuple[str, str]]:
         path = item[3:].decode("utf-8", "surrogateescape")
         if status[0] in "RC":
             index += 1  # original path of a rename or copy
-        if path.startswith(f"{STATE_DIR}/"):
+        if path.startswith(f"{STATE_DIR}/") or _is_excluded(path, excludes):
             continue
         entries.append((status, path))
     return entries
@@ -219,14 +241,14 @@ def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def snapshot_state(root: Path) -> dict[str, Any]:
+def snapshot_state(root: Path, exclude: tuple[str, ...] = ()) -> dict[str, Any]:
     """Build a versioned, verifiable fingerprint of the working tree.
 
     A Git tree hash describes committed content only. This snapshot records the
     branch, commit, staged and unstaged patches, and the content of untracked
     files. The coverage block states what is and is not included.
     """
-    entries = status_entries(root)
+    entries = status_entries(root, exclude)
     staged = [{"path": path, "status": status[0]} for status, path in entries
               if status[0] in "MADRC"]
     unstaged = [{"path": path, "status": status[1]} for status, path in entries
@@ -244,8 +266,10 @@ def snapshot_state(root: Path) -> dict[str, Any]:
         untracked.append({"path": path, "bytes": size, "sha256": digest, "state": kind})
         if digest is None:
             not_hashed.append(path)
-    index_patch = git_bytes(root, "diff", "--binary", "--cached", "HEAD")
-    worktree_patch = git_bytes(root, "diff", "--binary")
+    excludes = _exclude_relatives(root, exclude)
+    patch_args = [f":(exclude){item}" for item in excludes]
+    index_patch = git_bytes(root, "diff", "--binary", "--cached", "HEAD", "--", ".", *patch_args)
+    worktree_patch = git_bytes(root, "diff", "--binary", "--", ".", *patch_args)
     untracked_material = json.dumps(
         sorted([item["path"], item["bytes"], item["sha256"]] for item in untracked),
         ensure_ascii=False,
@@ -1084,9 +1108,12 @@ def write_checkpoint(args: argparse.Namespace) -> dict[str, Any]:
     target = state_path(root, args.task)
     if args.test_result != "not-run" and not args.test_command:
         raise HandoffError("A passed or failed test result requires --test-command")
-    git_state = fingerprint(root)
+    export_excludes = tuple(
+        str(item) for item in (getattr(args, "export", None), getattr(args, "web_export", None)) if item
+    )
+    git_state = fingerprint(root, export_excludes)
     git_state["sync"] = sync_status(root)
-    snapshot = snapshot_state(root)
+    snapshot = snapshot_state(root, export_excludes)
     state = {
         "schema_version": CHECKPOINT_SCHEMA_VERSION,
         "project": str(root),
@@ -1100,6 +1127,7 @@ def write_checkpoint(args: argparse.Namespace) -> dict[str, Any]:
         "next_action": args.next_action,
         "git": git_state,
         "snapshot": snapshot,
+        "exports": list(export_excludes),
         "tests": {
             "command": args.test_command,
             "result": args.test_result,
@@ -1156,7 +1184,8 @@ def inspect_checkpoint(args: argparse.Namespace) -> dict[str, Any]:
     version = checkpoint.get("schema_version")
     if version not in (1, 2) or checkpoint.get("task") != args.task:
         raise HandoffError("Checkpoint schema or task does not match")
-    current = fingerprint(root)
+    exports = tuple(checkpoint.get("exports") or ())
+    current = fingerprint(root, exports)
     current["sync"] = sync_status(root)
     previous = checkpoint.get("git") or {}
     changed = [field for field in ("branch", "commit", "working_tree_changes", "working_tree_digest", "content_digest")
@@ -1167,7 +1196,7 @@ def inspect_checkpoint(args: argparse.Namespace) -> dict[str, Any]:
               "warnings": current["sync"]["warnings"],
               "notes": "Read-only inspection. Recheck files, issue and tests; no agent execution started"}
     if version == 2 and isinstance(checkpoint.get("snapshot"), dict):
-        snapshot = snapshot_state(root)
+        snapshot = snapshot_state(root, exports)
         diff = snapshot_diff(checkpoint["snapshot"], snapshot)
         result["snapshot"] = snapshot
         result["snapshot_diff"] = diff
