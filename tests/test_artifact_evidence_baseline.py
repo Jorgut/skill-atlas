@@ -1,14 +1,14 @@
-"""Characterization tests for v1 checkpoint handling of build artifacts.
+"""Characterization tests for checkpoint handling of build artifacts.
 
-These tests pin the *current* behaviour so the audit and the Omnitrix
-discussion have reproducible evidence. Several expectations here are known
-limitations and are expected to change in checkpoint schema v2:
+These tests pin current behaviour (checkpoint schema v2) so the audit and the
+Omnitrix discussion have reproducible evidence.
 
-- ignored files are invisible rather than classified;
-- untracked files are identified by size and mtime, not content;
-- test evidence is never invalidated when the workspace changes.
+Still-open limitations, tracked by EBH-02/EBH-04:
 
-When v2 lands, update the ``v1_`` expectations instead of deleting the cases.
+- ignored files are excluded by declared coverage rather than classified;
+- test evidence is not invalidated when the workspace changes.
+
+The v1 size+mtime blind spot was fixed by v2, which hashes untracked content.
 """
 
 from __future__ import annotations
@@ -65,32 +65,32 @@ class ArtifactBaselineTests(unittest.TestCase):
         return agent_handoff.inspect_checkpoint(
             type("Options", (), {"project": str(self.project), "task": task})())
 
-    def test_v1_ignored_build_artifact_change_is_invisible(self):
+    def test_ignored_build_artifact_change_is_invisible(self):
         self.checkpoint("ignored")
         (self.project / "build/out.bin").write_text("v2-changed")
         result = self.resume("ignored")
         self.assertEqual(result["status"], "checkpoint-consistent")
         self.assertEqual(result["changed_fields"], [])
 
-    def test_v1_ignored_files_are_not_counted(self):
+    def test_ignored_files_are_not_counted(self):
         (self.project / "build/other.bin").write_text("x")
         self.assertEqual(agent_handoff.fingerprint(self.project)["working_tree_changes"], 0)
 
-    def test_v1_new_untracked_artifact_triggers_review(self):
+    def test_new_untracked_artifact_triggers_review(self):
         self.checkpoint("untracked")
         (self.project / "dist.bin").write_text("x")
         result = self.resume("untracked")
         self.assertEqual(result["status"], "review-required")
         self.assertIn("content_digest", result["changed_fields"])
 
-    def test_v1_tracked_source_change_triggers_review(self):
+    def test_tracked_source_change_triggers_review(self):
         self.checkpoint("tracked")
         (self.project / "src/app.py").write_text("print(2)\n")
         result = self.resume("tracked")
         self.assertEqual(result["status"], "review-required")
         self.assertIn("content_digest", result["changed_fields"])
 
-    def test_v1_staged_change_triggers_review(self):
+    def test_staged_change_triggers_review(self):
         self.checkpoint("staged")
         (self.project / "src/app.py").write_text("print(3)\n")
         git(self.project, "add", "src/app.py")
@@ -98,17 +98,18 @@ class ArtifactBaselineTests(unittest.TestCase):
         self.assertEqual(result["status"], "review-required")
         self.assertIn("working_tree_digest", result["changed_fields"])
 
-    def test_v1_same_size_and_mtime_untracked_change_is_missed(self):
+    def test_same_size_and_mtime_untracked_change_is_detected(self):
         artifact = self.project / "same.bin"
         artifact.write_text("AAAA")
-        self.checkpoint("blindspot")
+        self.checkpoint("mtime")
         before = artifact.lstat()
         artifact.write_text("BBBB")
         os.utime(artifact, ns=(before.st_atime_ns, before.st_mtime_ns))
-        result = self.resume("blindspot")
-        self.assertEqual(result["status"], "checkpoint-consistent")
+        result = self.resume("mtime")
+        self.assertEqual(result["status"], "review-required")
+        self.assertIn("snapshot", result["changed_fields"])
 
-    def test_v1_gitignore_negation_makes_an_artifact_visible(self):
+    def test_gitignore_negation_makes_an_artifact_visible(self):
         # A file-level negation works only when the directory itself is not
         # ignored at directory level, which is Git semantics, not Atlas policy.
         (self.project / ".gitignore").write_text("build/*\n!build/keep.bin\n*.log\n")
@@ -117,14 +118,14 @@ class ArtifactBaselineTests(unittest.TestCase):
         (self.project / "build/keep.bin").write_text("fixture")
         self.assertEqual(agent_handoff.fingerprint(self.project)["working_tree_changes"], 1)
 
-    def test_v1_directory_ignore_cannot_be_negated_per_file(self):
+    def test_directory_ignore_cannot_be_negated_per_file(self):
         (self.project / ".gitignore").write_text("build/\n!build/keep.bin\n*.log\n")
         git(self.project, "add", ".gitignore")
         git(self.project, "commit", "-qm", "directory ignore")
         (self.project / "build/keep.bin").write_text("fixture")
         self.assertEqual(agent_handoff.fingerprint(self.project)["working_tree_changes"], 0)
 
-    def test_v1_test_evidence_survives_a_source_change(self):
+    def test_test_evidence_survives_a_source_change(self):
         self.checkpoint("evidence", test_command="pytest -q", test_result="passed")
         (self.project / "src/app.py").write_text("print(4)\n")
         result = self.resume("evidence")

@@ -103,9 +103,15 @@ They are complementary to an existing `PROJECT_STATE.md` or `CONTEXT.md`,
 not an instruction to overwrite those files.
 
 The command records Git state without storing a raw diff or session
-transcript. If the new working tree or commit differs from the saved
-snapshot, resume returns `review-required`; the receiving agent must
-inspect the difference rather than assuming the previous work is valid.
+transcript. Schema version 2 adds a `snapshot` block: a content address over
+commit, tree, index patch, worktree patch and untracked content; separate
+staged, unstaged and untracked lists (untracked files are hashed by SHA-256 and
+symlinks by target text, never followed); worktree identity; and a `coverage`
+block that states what the fingerprint excludes. If the new working tree or
+commit differs from the saved snapshot, resume returns `review-required` and
+names the changed classes; the receiving agent must inspect the difference
+rather than assuming the previous work is valid. Schema version 1 records are
+still read with the previous five-field comparison.
 The CLI does not start other agents, execute tests, write Git commits,
 or transfer local files between machines. Actual automatic triggers
 remain platform-specific.
