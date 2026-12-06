@@ -143,6 +143,7 @@ def acquire(project: str | Path, task: str, agent: str, ttl_minutes: float = 120
     now = _now()
     with _locked(path):
         existing = _read(path)
+        renewed = False
         if existing:
             current = _view(root, existing, now)
             if not current["expired"] and existing.get("agent") != agent:
@@ -150,6 +151,8 @@ def acquire(project: str | Path, task: str, agent: str, ttl_minutes: float = 120
                     f"Task '{task}' is leased by {existing.get('agent')} until {current['expires_at']}; "
                     "wait for expiry or ask the owner to release it"
                 )
+            if not current["expired"] and existing.get("agent") == agent:
+                renewed = True
             acquired_at = existing.get("acquired_at", _iso(now)) if existing.get("agent") == agent else _iso(now)
             acquired = _parse(acquired_at, "acquired_at")
         else:
@@ -170,7 +173,9 @@ def acquire(project: str | Path, task: str, agent: str, ttl_minutes: float = 120
         if lease_dir:
             data["lease_dir"] = lease_dir
         _write(path, data)
-        return _view(root, data, now)
+        result = _view(root, data, now)
+        result["status"] = "renewed" if renewed else "acquired"
+        return result
 
 
 def status(project: str | Path, task: str, lease_dir: str | None = None) -> dict[str, Any]:
