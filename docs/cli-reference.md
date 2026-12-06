@@ -227,6 +227,28 @@ when the id differs. Schema 1 records keep the previous five-field comparison an
 `snapshot` block. A `snapshot_id` is not a Git tree hash: it covers the working tree, not only the
 committed tree.
 
+### Test evidence
+
+`checkpoint` and `handoff` accept optional test details: `--test-exit-code`,
+`--test-passed`, `--test-failed`, `--test-skipped`, `--test-duration`, and
+`--test-executed-at` (ISO 8601 with a timezone; omitted values default to the
+checkpoint time and are labelled `checkpoint-time`). The stored `tests` block
+keeps `command`, `result` and the literal `agent-reported` label, and adds
+`snapshot_id`, `status`, `executed_at`, `executed_at_source`, `exit_code`,
+`counts` and `duration_seconds`. Skill Atlas never runs tests itself.
+
+`resume` reports `test_evidence`:
+
+- `valid` — the bound snapshot equals the current snapshot;
+- `stale` — the workspace changed after the record; the report lists the changed
+  classes, and ignored build output does not trigger it;
+- `unbound` — an older record without a snapshot id;
+- `not-run` — no test result was recorded.
+
+Contradictory input is refused: a passed result with a non-zero exit code, a
+passed result that reports failed tests, test details without a result, or an
+`--test-executed-at` value without a timezone.
+
 `checkpoint`/`handoff` results carry `checkpoint.git.sync` with the same fields plus the top-level
 `warnings`; `resume` returns `current_git.sync` and current warnings. The saved checkpoint under
 `.agent-state/tasks/<task>.json` embeds `git.sync` in its `git` object. No command fetches, pushes,
