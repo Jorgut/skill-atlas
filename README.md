@@ -249,6 +249,7 @@ Codex does not use the bundled Markdown slash-command adapter. In Codex, invoke 
 | `agents` | Read-only local evidence for agent tools, rule roots, skill roots, and Skill Atlas copies; plus user-profile routing suggestions | `agents scan --project .` · `agents route --capability code` |
 | `disk` | Read-only disk audit: agent homes, caches, sessions, plugins, media, build artifacts, and Git objects, with risk levels and plan-only actions | `disk scan --min-file-mb 100` |
 | `projects` | Read-only project-root audit: duplicate copies, divergent docs, nested roots | `projects audit --root ~/Projects --depth 2` |
+| `task lease` | Advisory task ownership for multi-agent or multi-person work | `task lease acquire --project . --task issue-28 --agent Codex` |
 | `message` | Optional local handoff envelopes, receipts, acknowledgements, and a human approval gate | `message send --task issue-28 --from Codex --to "Claude Code" --summary "Review the camera diff"` |
 | `checkpoint` / `handoff` / `resume` | Save task-scoped Git evidence, record a handoff, and verify it read-only on receipt; optionally export portable Markdown | `checkpoint --project . --task issue-28 --agent Codex --summary "..." --next-action "..." --export HANDOFF.md` |
 | `sync` | Read-only Git sync reminder: branch, upstream, ahead/behind, dirty, detached warnings; never fetches or pushes | `sync status --project .` |
@@ -290,6 +291,8 @@ It reports both apparent and allocated sizes, categories, risk levels (low/mediu
 | [Installation and Development Layout](docs/development-layout.md) | Which copy is the source of truth, where worktrees, installation copies, and archives belong, and how to keep an installation honest |
 | [Local Agent Environment Scan](docs/agent-environments.md) | `agents scan`: the tool catalog, evidence levels, copy audit, version mismatch, and what the scan cannot prove |
 | [Project Root and Duplicate Documentation Audit](docs/project-root-audit.md) | `projects audit`: duplicate-copy evidence, document hashing, nested roots, and plan-only recommendations |
+| [Agent Routing](docs/agent-routing.md) | `agents route`: user-declared quota/capability fallback suggestions; no login or account switching |
+| [Task Leases](docs/task-leases.md) | `task lease`: advisory ownership for multi-agent and multi-person work |
 | [Disk Usage Audit](docs/disk-scan.md) | `disk scan`: known roots, categories and risk, apparent-size limits, suggested review, and JSON contract |
 | [Project Sync Summary](docs/sync-summary.md) | `sync summary`: compact end-of-block summary, dirty threshold guidance, JSON shape, and read-only behavior |
 | [Menu-Bar Sync Helper](docs/sync-helper.md) | `sync helper`: native macOS menu-bar app, install/uninstall, file access and TCC troubleshooting, no notification permission, limitations |
@@ -616,4 +619,4 @@ The next iteration is scoped in [Evidence-Driven Agent Workflows](docs/roadmap-e
 
 ## Status
 
-Skill Atlas is currently `0.18.0-beta`. Interfaces and platform adapters may change before the stable release.
+Skill Atlas is currently `0.19.0-beta`. Interfaces and platform adapters may change before the stable release.

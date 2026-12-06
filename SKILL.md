@@ -23,6 +23,7 @@ Choose the workflow from the request:
 - choose a fallback agent after quota exhaustion: run `agents route` against a user-maintained routing profile; it suggests, never logs in or switches accounts
 - duplicated project copies, divergent `AGENTS.md`/`CLAUDE.md`/state docs, or nested project roots: run `projects audit` (read-only)
 - large agent homes, caches, sessions, plugins, project media, build artifacts, Git objects, or disk pressure: run `disk scan` (read-only)
+- coordinating who may work on a task across agents or people: use `task lease acquire` before editing; leases are advisory, never file locks
 - handing a compact review or action request to a local agent: read Agent Handoff Messages below
 - just installed, asking how to begin, or needing orientation: run `start` and follow its suggested order; do not auto-run scans
 - a downloaded or proposed third-party skill: run strict security review
@@ -187,6 +188,8 @@ skill-atlas
 │   └── scan       read-only audit of agent, cache and project disk usage
 ├── projects
 │   └── audit      read-only audit of project roots and duplicate project docs
+├── task
+│   └── lease      advisory lease for multi-agent/person task ownership
 └── message
     ├── send       queue one compact handoff message for a local agent or person
     ├── inbox      list messages addressed to one agent; read-only
