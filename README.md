@@ -246,11 +246,11 @@ Codex does not use the bundled Markdown slash-command adapter. In Codex, invoke 
 | `orchestrate` | Build and validate an ordered multi-skill workflow; `run` stages a plan only | `orchestrate validate "Design an automotive HMI"` |
 | `market` | Check reviewed public-market snapshot freshness or save reviewed results | `market status` |
 | `monitor` | Schedule recurring competitor research and compare completed snapshots | `monitor add closeout --interval monthly` |
-| `agents` | Read-only local evidence for agent tools, rule roots, skill roots, and Skill Atlas copies | `agents scan --project .` |
+| `agents` | Read-only local evidence for agent tools, rule roots, skill roots, and Skill Atlas copies; plus user-profile routing suggestions | `agents scan --project .` · `agents route --capability code` |
 | `disk` | Read-only disk audit: agent homes, caches, sessions, plugins, media, build artifacts, and Git objects, with risk levels and plan-only actions | `disk scan --min-file-mb 100` |
 | `projects` | Read-only project-root audit: duplicate copies, divergent docs, nested roots | `projects audit --root ~/Projects --depth 2` |
 | `message` | Optional local handoff envelopes, receipts, acknowledgements, and a human approval gate | `message send --task issue-28 --from Codex --to "Claude Code" --summary "Review the camera diff"` |
-| `checkpoint` / `handoff` / `resume` | Save task-scoped Git evidence, record a handoff, and verify it read-only on receipt | `checkpoint --project . --task issue-28 --agent Codex --summary "..." --next-action "..."` |
+| `checkpoint` / `handoff` / `resume` | Save task-scoped Git evidence, record a handoff, and verify it read-only on receipt; optionally export portable Markdown | `checkpoint --project . --task issue-28 --agent Codex --summary "..." --next-action "..." --export HANDOFF.md` |
 | `sync` | Read-only Git sync reminder: branch, upstream, ahead/behind, dirty, detached warnings; never fetches or pushes | `sync status --project .` |
 | `handoff advise` | Read-only model-aware handoff recommendation from a reviewed local registry | `handoff advise --project . --task issue-10` |
 | `closeout` | Bundled read-only project inventory and Closeout evaluation validation | `closeout audit --project .` |
@@ -616,4 +616,4 @@ The next iteration is scoped in [Evidence-Driven Agent Workflows](docs/roadmap-e
 
 ## Status
 
-Skill Atlas is currently `0.17.0-beta`. Interfaces and platform adapters may change before the stable release.
+Skill Atlas is currently `0.18.0-beta`. Interfaces and platform adapters may change before the stable release.

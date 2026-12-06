@@ -692,6 +692,70 @@ def sync_notify(args: argparse.Namespace) -> dict[str, Any]:
     return result
 
 
+def render_portable_handoff(state: dict[str, Any]) -> str:
+    """Render a credential-free Markdown handoff that any agent or person can read."""
+    git_state = state.get("git") or {}
+    sync = git_state.get("sync") or {}
+    lines = [
+        f"# Agent handoff — {state.get('task', 'task')}",
+        "",
+        f"- project: `{state.get('project', '')}`",
+        f"- kind: `{state.get('kind', 'handoff')}`",
+        f"- agent: `{state.get('agent', '')}`",
+        f"- recorded_at: `{state.get('recorded_at', '')}`",
+        f"- branch: `{git_state.get('branch', 'unknown')}`",
+        f"- commit: `{git_state.get('commit', 'unknown')}`",
+        f"- working tree changes: {git_state.get('working_tree_changes', 0)}",
+        f"- upstream: `{sync.get('upstream') or 'none'}`",
+        f"- ahead: {sync.get('ahead', 0)}",
+        f"- behind: {sync.get('behind', 0)}",
+        f"- dirty: {sync.get('dirty', 0)}",
+        "",
+        "## Summary",
+        "",
+        str(state.get("summary", "")).strip() or "_Not provided._",
+        "",
+        "## Completed",
+        "",
+    ]
+    completed = state.get("completed") or []
+    lines.extend([f"- {item}" for item in completed] or ["- _None recorded._"])
+    lines.extend(["", "## Remaining", ""])
+    remaining = state.get("remaining") or []
+    lines.extend([f"- {item}" for item in remaining] or ["- _None recorded._"])
+    lines.extend(["", "## Next action", "", str(state.get("next_action", "")).strip() or "_Not provided._", ""])
+    tests = state.get("tests") or {}
+    lines.extend([
+        "## Tests",
+        "",
+        f"- command: `{tests.get('command') or 'not recorded'}`",
+        f"- result: `{tests.get('result', 'not-run')}`",
+        f"- evidence: `{tests.get('evidence', 'agent-reported')}`",
+        "",
+        "## Warnings",
+        "",
+    ])
+    warnings = sync.get("warnings") or git_state.get("warnings") or []
+    lines.extend([f"- {item}" for item in warnings] or ["- _None recorded._"])
+    lines.extend([
+        "",
+        "## Notes",
+        "",
+        "- This file is a compact, structured handoff; it is not proof that tests ran or that the next agent loaded it.",
+        "- Do not add API keys, cookies, tokens, credentials, or private conversation dumps.",
+        "- Verify Git state and run the project tests before continuing.",
+        "",
+    ])
+    return "\n".join(lines)
+
+
+def write_portable_handoff(state: dict[str, Any], path: str | Path) -> Path:
+    target = Path(path).expanduser()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(render_portable_handoff(state), encoding="utf-8")
+    return target
+
+
 def write_checkpoint(args: argparse.Namespace) -> dict[str, Any]:
     root = repo_root(args.project)
     target = state_path(root, args.task)
@@ -701,6 +765,7 @@ def write_checkpoint(args: argparse.Namespace) -> dict[str, Any]:
     git_state["sync"] = sync_status(root)
     state = {
         "schema_version": 1,
+        "project": str(root),
         "task": args.task,
         "kind": args.command,
         "recorded_at": datetime.now(timezone.utc).isoformat(),
@@ -735,9 +800,16 @@ def write_checkpoint(args: argparse.Namespace) -> dict[str, Any]:
             if os.path.exists(name):
                 os.unlink(name)
         fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
-    return {"status": "recorded", "state_file": str(target), "history_file": str(archive),
-            "checkpoint": state, "warnings": git_state["sync"]["warnings"],
-            "notes": "Local state only; no Git commit, push, tests or agent dispatch executed"}
+    portable = None
+    export = getattr(args, "export", None)
+    if export:
+        portable = write_portable_handoff(state, export)
+    result = {"status": "recorded", "state_file": str(target), "history_file": str(archive),
+              "checkpoint": state, "warnings": git_state["sync"]["warnings"],
+              "notes": "Local state only; no Git commit, push, tests or agent dispatch executed"}
+    if portable is not None:
+        result["portable_handoff"] = str(portable)
+    return result
 
 
 def inspect_checkpoint(args: argparse.Namespace) -> dict[str, Any]:
@@ -845,6 +917,7 @@ def main() -> None:
             action.add_argument("--remaining", action="append", default=[])
             action.add_argument("--test-command")
             action.add_argument("--test-result", choices=("not-run", "passed", "failed"), default="not-run")
+            action.add_argument("--export", help="Also write a portable Markdown handoff for any agent or person.")
     args = parser.parse_args()
     try:
         result = run(args)

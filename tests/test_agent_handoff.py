@@ -38,7 +38,8 @@ class HandoffTests(unittest.TestCase):
         params = dict(command=action, project=str(self.project), task="issue-28",
                       agent="Codex", summary="Completed basic camera",
                       next_action="Implement selection", completed=["camera"],
-                      remaining=["selection"], test_command=None, test_result="not-run")
+                      remaining=["selection"], test_command=None, test_result="not-run",
+                      export=None)
         params.update(overrides)
         return argparse.Namespace(**params)
 
@@ -49,6 +50,17 @@ class HandoffTests(unittest.TestCase):
         remote.mkdir()
         git(remote, "init", "--bare", "-q")
         return remote
+
+    def test_checkpoint_exports_portable_handoff(self):
+        export = self.project / "HANDOFF.md"
+        written = agent_handoff.run(self.options(export=str(export)))
+        self.assertTrue(export.is_file())
+        text = export.read_text(encoding="utf-8")
+        self.assertIn("# Agent handoff — issue-28", text)
+        self.assertIn("Implement selection", text)
+        self.assertIn("## Next action", text)
+        self.assertNotIn("accessToken", text)
+        self.assertEqual(written["portable_handoff"], str(export))
 
     def test_checkpoint_and_resume_are_consistent(self):
         written = agent_handoff.run(self.options())

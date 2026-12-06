@@ -915,6 +915,18 @@ def handle_agents(args: argparse.Namespace) -> None:
         agent_environments.emit_markdown(result)
 
 
+def handle_agents_route(args: argparse.Namespace) -> None:
+    try:
+        result = agent_environments.route_command(args)
+    except agent_environments.RoutingConfigError as exc:
+        print(f"Skill Atlas agents route refused: {exc}", file=sys.stderr)
+        raise SystemExit(2) from None
+    if args.format == "json":
+        json_print(result)
+    else:
+        agent_environments.emit_routing_markdown(result)
+
+
 def add_agents_commands(subparsers: argparse._SubParsersAction) -> None:
     agents = subparsers.add_parser(
         "agents", help="Inspect installed coding-agent environments without executing them."
@@ -925,6 +937,15 @@ def add_agents_commands(subparsers: argparse._SubParsersAction) -> None:
     )
     agent_environments.add_arguments(scan)
     scan.set_defaults(handler=handle_agents)
+    route = actions.add_parser(
+        "route", help="Suggest the next agent from a user-declared routing profile."
+    )
+    route.add_argument("--routing-file", help="JSON routing profile. Defaults to ~/.config/skill-atlas/routing.json when present.")
+    route.add_argument("--capability", action="append", default=[],
+                       help="Required capability; may be repeated. All supplied capabilities must match.")
+    route.add_argument("--current", help="Current agent id, if any.")
+    route.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    route.set_defaults(handler=handle_agents_route)
 
 
 def handle_projects(args: argparse.Namespace) -> None:
