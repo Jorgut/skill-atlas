@@ -251,7 +251,7 @@ Codex does not use the bundled Markdown slash-command adapter. In Codex, invoke 
 | `projects` | Read-only project-root audit: duplicate copies, divergent docs, nested roots | `projects audit --root ~/Projects --depth 2` |
 | `task lease` | Advisory task ownership for multi-agent or multi-person work | `task lease acquire --project . --task issue-28 --agent Codex` |
 | `message` | Optional local handoff envelopes, receipts, acknowledgements, and a human approval gate | `message send --task issue-28 --from Codex --to "Claude Code" --summary "Review the camera diff"` |
-| `checkpoint` / `handoff` / `resume` | Save task-scoped Git evidence, record a handoff, and verify it read-only on receipt; optionally export portable Markdown | `checkpoint --project . --task issue-28 --agent Codex --summary "..." --next-action "..." --export HANDOFF.md` |
+| `checkpoint` / `handoff` / `resume` | Save task-scoped Git evidence, record a handoff, and verify it read-only on receipt; optionally export portable Markdown | `checkpoint --project . --task issue-28 --agent Codex --summary "..." --next-action "..." --export HANDOFF.md`; add `--web-export DIR` for web-only agents |
 | `sync` | Read-only Git sync reminder: branch, upstream, ahead/behind, dirty, detached warnings; never fetches or pushes | `sync status --project .` |
 | `handoff advise` | Read-only model-aware handoff recommendation from a reviewed local registry | `handoff advise --project . --task issue-10` |
 | `closeout` | Bundled read-only project inventory and Closeout evaluation validation | `closeout audit --project .` |
@@ -293,6 +293,7 @@ It reports both apparent and allocated sizes, categories, risk levels (low/mediu
 | [Project Root and Duplicate Documentation Audit](docs/project-root-audit.md) | `projects audit`: duplicate-copy evidence, document hashing, nested roots, and plan-only recommendations |
 | [Agent Routing](docs/agent-routing.md) | `agents route`: user-declared quota/capability fallback suggestions; no login or account switching |
 | [Task Leases](docs/task-leases.md) | `task lease`: advisory ownership for multi-agent and multi-person work |
+| [Web-Agent Handoff](docs/web-agent-handoff.md) | `--web-export`: manual bundle for Grok, Muse, Perplexity, Doubao web and similar agents |
 | [Disk Usage Audit](docs/disk-scan.md) | `disk scan`: known roots, categories and risk, apparent-size limits, suggested review, and JSON contract |
 | [Project Sync Summary](docs/sync-summary.md) | `sync summary`: compact end-of-block summary, dirty threshold guidance, JSON shape, and read-only behavior |
 | [Menu-Bar Sync Helper](docs/sync-helper.md) | `sync helper`: native macOS menu-bar app, install/uninstall, file access and TCC troubleshooting, no notification permission, limitations |
@@ -619,4 +620,4 @@ The next iteration is scoped in [Evidence-Driven Agent Workflows](docs/roadmap-e
 
 ## Status
 
-Skill Atlas is currently `0.19.0-beta`. Interfaces and platform adapters may change before the stable release.
+Skill Atlas is currently `0.20.0-beta`. Interfaces and platform adapters may change before the stable release.

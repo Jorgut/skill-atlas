@@ -39,7 +39,7 @@ class HandoffTests(unittest.TestCase):
                       agent="Codex", summary="Completed basic camera",
                       next_action="Implement selection", completed=["camera"],
                       remaining=["selection"], test_command=None, test_result="not-run",
-                      export=None)
+                      export=None, web_export=None, include_diff=False)
         params.update(overrides)
         return argparse.Namespace(**params)
 
@@ -50,6 +50,19 @@ class HandoffTests(unittest.TestCase):
         remote.mkdir()
         git(remote, "init", "--bare", "-q")
         return remote
+
+    def test_checkpoint_exports_web_handoff_bundle(self):
+        export = self.project / "web-handoff"
+        (self.project / "README.md").write_text("# changed\n", encoding="utf-8")
+        written = agent_handoff.run(self.options(web_export=str(export), include_diff=True))
+        bundle = written["web_handoff"]
+        self.assertTrue(Path(bundle["files"]["prompt"]).is_file())
+        self.assertTrue(Path(bundle["files"]["tree"]).is_file())
+        self.assertTrue(Path(bundle["files"]["diff"]).is_file())
+        prompt = Path(bundle["files"]["prompt"]).read_text(encoding="utf-8")
+        self.assertIn("Web Agent Handoff", prompt)
+        self.assertIn("Do not claim you edited the local repository", prompt)
+        self.assertIn("README.md", Path(bundle["files"]["tree"]).read_text(encoding="utf-8"))
 
     def test_checkpoint_exports_portable_handoff(self):
         export = self.project / "HANDOFF.md"

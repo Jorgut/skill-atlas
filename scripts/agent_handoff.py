@@ -936,6 +936,142 @@ def render_portable_handoff(state: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _web_prompt(state: dict[str, Any], tree: str, diff: str | None) -> str:
+    git_state = state.get("git") or {}
+    sync = git_state.get("sync") or {}
+    tests = state.get("tests") or {}
+    project = Path(state.get("project") or ".").name
+    lines = [
+        f"# Web Agent Handoff — {state.get('task', 'task')}",
+        "",
+        "You are taking over a local software task from another agent. You cannot access",
+        "the repository directly, so the human will copy this bundle and bring your",
+        "answer back. Work only from the evidence below; do not pretend you ran tests,",
+        "opened files, or saw the runtime.",
+        "",
+        "## Project",
+        "",
+        f"- name: `{project}`",
+        f"- branch: `{git_state.get('branch', 'unknown')}`",
+        f"- commit: `{git_state.get('commit', 'unknown')}`",
+        f"- upstream: `{sync.get('upstream') or 'none'}`",
+        f"- ahead/behind: {sync.get('ahead', 0)} / {sync.get('behind', 0)}",
+        f"- dirty files: {sync.get('dirty', 0)}",
+        "",
+        "## Your task",
+        "",
+        str(state.get("summary", "")).strip() or "_Not provided._",
+        "",
+        "## Completed by the previous agent",
+        "",
+    ]
+    completed = state.get("completed") or []
+    lines.extend([f"- {item}" for item in completed] or ["- _None recorded._"])
+    lines.extend(["", "## Remaining", ""])
+    remaining = state.get("remaining") or []
+    lines.extend([f"- {item}" for item in remaining] or ["- _None recorded._"])
+    lines.extend(["", "## Next action", "", str(state.get("next_action", "")).strip() or "_Not provided._", ""])
+    lines.extend([
+        "## Tests",
+        "",
+        f"- command: `{tests.get('command') or 'not recorded'}`",
+        f"- previous result: `{tests.get('result', 'not-run')}` (agent-reported, not independently verified)",
+        "",
+        "## What to return",
+        "",
+        "1. A short plan and assumptions.",
+        "2. A unified diff or exact file-by-file replacement instructions; do not claim you applied them.",
+        "3. Any tests/checks the human should run.",
+        "4. Remaining risks or unknowns.",
+        "",
+        "## Project tree (bounded)",
+        "",
+        "```text",
+        tree,
+        "```",
+        "",
+    ])
+    if diff is not None:
+        lines.extend([
+            "## Working tree diff",
+            "",
+            "The human explicitly included the local diff. Review it for secrets or private",
+            "data before sharing; it is not proof that the diff was applied.",
+            "",
+            "```diff",
+            diff if diff.strip() else "(no tracked working-tree changes)",
+            "```",
+            "",
+        ])
+    lines.extend([
+        "## Boundaries",
+        "",
+        "- Do not ask for or use API keys, cookies, credentials or session data.",
+        "- Do not assume your patch applies cleanly; the human will review and test it.",
+        "- Do not claim you edited the local repository.",
+        "",
+    ])
+    return "\n".join(lines)
+
+
+def _bounded_tree(root: Path, limit: int = 80) -> str:
+    skip = {".git", "node_modules", "__pycache__", ".venv", ".agent-state", ".skill-atlas"}
+    rows: list[str] = []
+    try:
+        entries = sorted(root.iterdir(), key=lambda item: (not item.is_dir(), item.name))
+    except OSError:
+        return "(tree unavailable)"
+    for entry in entries:
+        if entry.name in skip or entry.name.startswith(".DS_Store"):
+            continue
+        suffix = "/" if entry.is_dir() else ""
+        rows.append(f"{entry.name}{suffix}")
+        if len(rows) >= limit:
+            rows.append("…")
+            break
+    return "\n".join(rows) or "(empty)"
+
+
+def write_web_handoff(state: dict[str, Any], directory: str | Path, *, include_diff: bool = False) -> dict[str, Any]:
+    root = Path(state.get("project") or ".").expanduser()
+    target = Path(directory).expanduser()
+    target.mkdir(parents=True, exist_ok=True)
+    tree = _bounded_tree(root)
+    diff_text = None
+    warnings: list[str] = []
+    if include_diff:
+        try:
+            diff_text = git(root, "diff", "--no-ext-diff", "--", ".")
+        except HandoffError as exc:
+            warnings.append(f"working-tree diff unavailable: {exc}")
+            diff_text = None
+        if diff_text and len(diff_text) > 200_000:
+            diff_text = diff_text[:200_000] + "\n… diff truncated at 200 KB"
+            warnings.append("working-tree diff truncated at 200 KB")
+        warnings.append("working-tree diff included; review it for secrets before sharing")
+    files: dict[str, str] = {}
+    handoff = target / "HANDOFF.md"
+    handoff.write_text(render_portable_handoff(state), encoding="utf-8")
+    files["handoff"] = str(handoff)
+    prompt = target / "WEB_AGENT_PROMPT.md"
+    prompt.write_text(_web_prompt(state, tree, diff_text), encoding="utf-8")
+    files["prompt"] = str(prompt)
+    tree_path = target / "PROJECT_TREE.txt"
+    tree_path.write_text(tree + "\n", encoding="utf-8")
+    files["tree"] = str(tree_path)
+    if include_diff:
+        diff_path = target / "CHANGES.diff"
+        diff_path.write_text((diff_text or "") + ("\n" if diff_text else ""), encoding="utf-8")
+        files["diff"] = str(diff_path)
+    return {
+        "directory": str(target),
+        "files": files,
+        "include_diff": include_diff,
+        "warnings": warnings,
+        "notes": "Manual web-agent bundle only; nothing was uploaded or sent to a provider.",
+    }
+
+
 def write_portable_handoff(state: dict[str, Any], path: str | Path) -> Path:
     target = Path(path).expanduser()
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -993,11 +1129,17 @@ def write_checkpoint(args: argparse.Namespace) -> dict[str, Any]:
     export = getattr(args, "export", None)
     if export:
         portable = write_portable_handoff(state, export)
+    web = None
+    web_export = getattr(args, "web_export", None)
+    if web_export:
+        web = write_web_handoff(state, web_export, include_diff=bool(getattr(args, "include_diff", False)))
     result = {"status": "recorded", "state_file": str(target), "history_file": str(archive),
               "checkpoint": state, "warnings": git_state["sync"]["warnings"],
               "notes": "Local state only; no Git commit, push, tests or agent dispatch executed"}
     if portable is not None:
         result["portable_handoff"] = str(portable)
+    if web is not None:
+        result["web_handoff"] = web
     return result
 
 
@@ -1130,6 +1272,9 @@ def main() -> None:
             action.add_argument("--test-command")
             action.add_argument("--test-result", choices=("not-run", "passed", "failed"), default="not-run")
             action.add_argument("--export", help="Also write a portable Markdown handoff for any agent or person.")
+            action.add_argument("--web-export", help="Write a manual handoff bundle for web-only agents (HANDOFF.md, prompt, tree, optional diff).")
+            action.add_argument("--include-diff", action="store_true",
+                                help="Include the local working-tree diff in the web handoff; review it for secrets first.")
     args = parser.parse_args()
     try:
         result = run(args)

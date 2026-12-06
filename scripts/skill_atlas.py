@@ -901,6 +901,10 @@ def add_agent_commands(subparsers: argparse._SubParsersAction) -> None:
             action.add_argument("--remaining", action="append", default=[])
             action.add_argument("--test-command")
             action.add_argument("--test-result", choices=("not-run", "passed", "failed"), default="not-run")
+            action.add_argument("--export", help="Also write a portable Markdown handoff for any agent or person.")
+            action.add_argument("--web-export", help="Write a manual handoff bundle for web-only agents.")
+            action.add_argument("--include-diff", action="store_true",
+                                help="Include the local working-tree diff in the web handoff; review it for secrets first.")
         action.set_defaults(handler=handle_agent)
 
 
