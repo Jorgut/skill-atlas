@@ -137,7 +137,52 @@ def _declared_score(entry: dict[str, Any], key: str) -> float | None:
     return float(value) if _number(value) else None
 
 
-def evaluate(registry: dict[str, Any], area: str, required_tools: list[str]) -> dict[str, Any]:
+def _repo_outcomes(root: Path, explicit: str | None) -> tuple[list[dict[str, Any]] | None, str]:
+    """Load local outcome records; None means no file, not an empty list."""
+    path = (Path(explicit).expanduser().resolve() if explicit
+            else root / agent_handoff.STATE_DIR / "outcomes.json")
+    if not path.is_file():
+        return None, str(path)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise AdviceError("Outcomes file could not be read") from exc
+    if not isinstance(data, dict) or data.get("schema_version") != 1:
+        raise AdviceError("Outcomes require schema_version=1")
+    items = data.get("outcomes")
+    if not isinstance(items, dict):
+        raise AdviceError("Outcomes require an 'outcomes' object")
+    return list(items.values()), str(path)
+
+
+def outcome_quality(items: list[dict[str, Any]] | None, area: str,
+                    agent_id: str, model_id: str) -> dict[str, Any]:
+    """Observed quality for one pair, using the same 5-trial / 90-day gate."""
+    rows = [item for item in (items or [])
+            if item.get("task_type") == area and item.get("agent") == agent_id
+            and item.get("model_id") == model_id]
+    evidence = [item for item in rows if item.get("evidence_refs")]
+    decided = [item for item in evidence
+               if item.get("outcome_status") in ("passed", "failed")]
+    passed = sum(1 for item in decided if item.get("outcome_status") == "passed")
+    last = max((item.get("executed_at", "") for item in rows), default=None)
+    usable = len(decided) >= 5 and _recent(last)
+    rate = round(passed / len(decided), 3) if usable else None
+    return {
+        "samples": len(rows),
+        "evidence_backed": len(evidence),
+        "decided": len(decided),
+        "pass_rate": rate,
+        "last_executed_at": last,
+        "usable": usable,
+        "reason": ("usable observed evidence" if usable else
+                   "fewer than 5 evidence-backed outcomes" if len(decided) < 5 else
+                   "observed evidence is stale (90-day window)"),
+    }
+
+
+def evaluate(registry: dict[str, Any], area: str, required_tools: list[str],
+             outcome_items: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     models = {m["id"]: m for m in registry["models"]}
     candidates: list[dict[str, Any]] = []
     exclusions: list[dict[str, str]] = []
@@ -160,7 +205,15 @@ def evaluate(registry: dict[str, Any], area: str, required_tools: list[str]) -> 
                 exclusions.append({"agent": agent["id"], "model": model_id,
                                    "reason": "marked unavailable in local registry"})
                 continue
-            quality, quality_evidence = _quality(model, area)
+            observed = outcome_quality(outcome_items, area, agent["id"], model_id)
+            if observed["usable"]:
+                quality, quality_evidence = observed["pass_rate"], (
+                    f"observed: {observed['decided']} evidence-backed outcomes, "
+                    f"last {observed['last_executed_at']}")
+                quality_source = "observed"
+            else:
+                quality, quality_evidence = _quality(model, area)
+                quality_source = "declared" if quality is not None else None
             cost = _declared_score(model, "user_cost_score")
             risk = _declared_score(agent, "handoff_safety_score")
             minimum = WEIGHTS["task_fit"] + WEIGHTS["tool_fit"]
@@ -193,6 +246,8 @@ def evaluate(registry: dict[str, Any], area: str, required_tools: list[str]) -> 
                 "score_lower_bound": round(minimum, 1),
                 "score_upper_bound": round(maximum, 1),
                 "missing_evidence": missing_evidence,
+                "quality_source": quality_source,
+                "outcome_evidence": observed,
                 "evidence": evidence,
                 "access_status": {
                     "agent": agent.get("access_status", "unknown"),
@@ -239,6 +294,8 @@ def advise(args: argparse.Namespace) -> dict[str, Any]:
         "checkpoint_changed_fields": state.get("changed_fields", []),
         "weights": WEIGHTS,
         "profiles_file": None,
+        "outcomes_file": None,
+        "outcome_evidence": None,
     }
     registry, path = read_registry(root, args.profiles)
     result["profiles_file"] = path
@@ -251,7 +308,23 @@ def advise(args: argparse.Namespace) -> dict[str, Any]:
         result.update(status="needs-profiles", shortlist=[], primary=None,
                       next_action="Provide a reviewed local model-agent-profiles.json; no model scores were assumed")
         return result
-    result.update(evaluate(registry, area, required))
+    outcome_items: list[dict[str, Any]] | None = None
+    outcomes_file = None
+    if not getattr(args, "no_outcomes", False):
+        outcome_items, outcomes_file = _repo_outcomes(root, getattr(args, "outcomes", None))
+    result["outcomes_file"] = outcomes_file
+    result["outcome_evidence"] = {
+        "records": len(outcome_items or []),
+        "evidence_status": (
+            "none" if outcome_items is None else
+            "insufficient" if not any(
+                outcome_quality(outcome_items, area, agent["id"], model_id)["usable"]
+                for agent in registry["agents"] for model_id in agent["supported_models"]
+            ) else "sufficient"
+        ),
+        "notes": "Observed outcomes use the same 5-trial / 90-day gate as declared evaluations",
+    }
+    result.update(evaluate(registry, area, required, outcome_items))
     if state["status"] != "checkpoint-consistent":
         result["handoff_ready"] = False
         result["next_action"] = "Reconcile Git status and task ownership before transfer"
@@ -270,6 +343,9 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--required-tool", action="append", default=[],
                         help="Additional required tool, repeatable")
     parser.add_argument("--profiles", help="Explicit local Model/Agent JSON registry")
+    parser.add_argument("--outcomes", help="Outcome store to consult (default: <project>/.agent-state/outcomes.json)")
+    parser.add_argument("--no-outcomes", action="store_true",
+                        help="Ignore local outcome records and use only declared evaluations")
     parser.add_argument("--format", choices=("markdown", "json"), default="markdown")
 
 
@@ -281,12 +357,18 @@ def emit_markdown(result: dict[str, Any]) -> None:
     print(f"- checkpoint status: {result['checkpoint_status']}")
     print(f"- handoff ready: {result['handoff_ready']}")
     print(f"- profiles: {result['profiles_file']}")
+    evidence = result.get("outcome_evidence") or {}
+    print(f"- outcomes: {result.get('outcomes_file')}")
+    print(f"- outcome evidence: {evidence.get('evidence_status')} ({evidence.get('records', 0)} record(s))")
     if result.get("primary"):
         pair = result["primary"]
         print(f"- proposed pair: {pair['agent']} + {pair['model']} (not live-verified)")
     for item in result.get("shortlist", []):
         print(f"- candidate: {item['agent']} + {item['model']}, "
               f"evidence score range {item['score_lower_bound']}..{item['score_upper_bound']}")
+        print(f"  - quality source: {item.get('quality_source') or 'none'}"
+              f" (samples {item['outcome_evidence']['samples']}, "
+              f"evidence-backed {item['outcome_evidence']['evidence_backed']})")
         print(f"  - missing evidence: {', '.join(item['missing_evidence']) or 'none'}")
     if result.get("next_action"):
         print(f"- next: {result['next_action']}")
