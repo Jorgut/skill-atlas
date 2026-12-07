@@ -4,34 +4,30 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Skill Atlas — что на самом деле видят ваши агенты</title>
-  <meta name="description" content="Локальные доказательства только для чтения об установленных агентах для программирования, их корнях правил и навыков, копиях Skill Atlas и разошедшихся копиях проектов. Один навык, одна команда.">
+  <meta name="description" content="Локальный атлас среды агентов: инструменты, навыки, копии, корни проектов, аренда задач и переносимые передачи. По умолчанию только чтение.">
   <link rel="alternate" hreflang="en" href="https://jorgut.github.io/skill-atlas/">
   <link rel="alternate" hreflang="zh-CN" href="https://jorgut.github.io/skill-atlas/zh-CN/">
   <link rel="alternate" hreflang="ru" href="https://jorgut.github.io/skill-atlas/ru/">
   <link rel="stylesheet" href="../styles.css">
-  <script src="../motion.js" defer></script>
-  <link rel="icon" type="image/svg+xml" href="../assets/brand/primary-dark.svg">
   <script src="../brand-preview.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Перейти к содержимому</a>
-
   <header class="site">
     <div class="wrap">
       <a class="brand" href="../"><img src="../assets/brand/primary-dark.svg" alt="" width="30" height="30">Skill Atlas</a>
       <nav aria-label="Основная навигация">
-        <a href="#why">Зачем</a>
-        <a href="#whats-new">Новое</a>
+        <a href="#new">Новое</a>
         <a href="#demo">Демо</a>
-        <a href="#how">Как это работает</a>
-        <a href="#refuses">Границы</a>
+        <a href="#how">Как работает</a>
+        <a href="#limits">Границы</a>
         <a href="#start">Документация</a>
         <a href="brand/">Бренд</a>
         <a href="https://github.com/Jorgut/skill-atlas">GitHub</a>
       </nav>
       <div class="lang" aria-label="Язык">
-        <a href="../" lang="en">English</a>
-        <a href="../zh-CN/" lang="zh-CN">简体中文</a>
+        <a href="../">English</a>
+        <a href="../zh-CN/">简体中文</a>
         <a href="./" aria-current="page">Русский</a>
       </div>
     </div>
@@ -39,201 +35,89 @@
 
   <main id="main">
     <div class="wrap">
-      <section class="hero" aria-labelledby="hero-title">
-        <p class="eyebrow">Менеджер навыков агентов · приоритет локальной работы · только для чтения по умолчанию</p>
-        <h1 id="hero-title">Узнайте, что на самом деле видят ваши агенты.</h1>
-        <p class="positioning">Ваш локальный атлас окружения агентов</p>
-        <p class="lede">
-          Skill Atlas показывает, какие агенты для программирования есть на вашей машине,
-          откуда каждый из них загружает правила и навыки, совпадают ли ваши локальные копии Skill Atlas
-          и где один и тот же проект существует более чем в одном месте с разошедшимися документами. Он также показывает, сколько места занимает работа агентов, и может установить напоминания о push; для первого запуска выполните <code>start</code>.
-          Это навык для Codex, Claude Code, DeepSeek Harness, OpenCode, WorkBuddy, Kimi Code
-          и других инструментов агентов.
-        </p>
-        <div class="actions">
-          <a class="button primary" href="#install">Установить одной командой</a>
-          <a class="button" href="https://github.com/Jorgut/skill-atlas">Исходный код на GitHub</a>
-        </div>
-        <pre id="install"><code>npx skills add Jorgut/skill-atlas</code></pre>
-        <div class="brand-preview" data-brand-preview data-animation="../assets/brand/evolution-animated.svg">
-          <img src="../assets/brand/atlas.svg" width="112" height="112" alt="Skill Atlas">
-          <div><p>Матрица · Атлас · Оркестрация. 12-секундная анимация бренда, не статус агента в реальном времени.</p><button class="button" type="button" hidden aria-pressed="false" data-play="Воспроизвести анимацию" data-stop="Остановить анимацию">Воспроизвести анимацию</button></div>
+      <section class="hero" style="--hero-image:url('../assets/atlas-city.webp')" aria-labelledby="hero-title">
+        <div class="hero-top"><span><b>SKILL ATLAS</b> / LOCAL ENVIRONMENT MAP</span><span>ТОЛЬКО ЧТЕНИЕ · МЕЖАГЕНТНО · ЛОКАЛЬНО</span></div>
+        <div class="hero-content">
+          <p class="eyebrow">Атлас среды агентов · 0.20.1-beta</p>
+          <h1 id="hero-title">Узнайте, что на самом деле видят ваши агенты.</h1>
+          <p class="positioning">Локальный атлас среды агентов</p>
+          <p class="lede">Skill Atlas показывает, какие агенты установлены, откуда они загружают правила и навыки, расходятся ли локальные копии и где работа над проектом отклонилась. Он также даёт аренду задач, переносимые передачи и рекомендации по резервному агенту — не забирая ваши аккаунты и файлы.</p>
+          <div class="actions">
+            <a class="button primary" href="#start">Безопасное начало</a>
+            <a class="button" href="https://github.com/Jorgut/skill-atlas">Исходники на GitHub</a>
+          </div>
+          <div class="install"><pre><code>npx skills add Jorgut/skill-atlas</code></pre></div>
         </div>
       </section>
 
-      <section id="whats-new" aria-labelledby="whats-new-title">
-        <h2 id="whats-new-title">Новое в 0.14</h2>
-        <p class="section-note">Онбординг, напоминания одной командой и дайджест для долгих сессий.</p>
-        <div class="grid three">
-          <div class="card">
-            <h3>Аудит диска</h3>
-            <p><code>disk scan</code> показывает, что занимает место: сессии, кеши, медиа, артефакты сборки и объекты Git, — с уровнями риска и опциональной очисткой в Корзину.</p>
+      <div class="brand-preview" data-brand-preview data-animation="../assets/brand/evolution-animated.svg">
+            <img src="../assets/brand/atlas.svg" width="96" height="96" alt="Skill Atlas">
+            <div><p>Matrix · Atlas · Orchestration. 12-секундный этюд бренда, не статус агента.</p><button class="button" type="button" hidden aria-pressed="false" data-play="Воспроизвести анимацию" data-stop="Остановить">Воспроизвести анимацию</button></div>
           </div>
-          <div class="card">
-            <h3>Напоминания о push</h3>
-            <p><code>checkpoint</code> и <code>handoff</code> теперь предупреждают, если коммиты есть только локально или ветка отстала. <code>sync status</code> показывает те же данные по запросу, без fetch и push.</p>
-          </div>
-          <div class="card">
-            <h3>Лёгкие уведомления</h3>
-            <p><code>sync notify</code> следит за выбранными репозиториями и их worktree и присылает уведомление macOS только когда push действительно нужен. Молчит, когда всё чисто; никогда не делает push автоматически.</p>
-          </div>
-          <div class="card">
-            <h3>Первый запуск</h3>
-            <p><code>start</code> показывает пять безопасных команд, ссылки на руководства, правила безопасности и порядок. Навык не может сам открыть интерфейс, поэтому тур явный и статичный.</p>
-          </div>
-          <div class="card">
-            <h3>Напоминания одной командой</h3>
-            <p><code>sync setup --confirm</code> создаёт registry и LaunchAgent macOS, делает резервные копии, загружает job и отправляет тестовое уведомление. Сначала лучше preview.</p>
-          </div>
-          <div class="card">
-            <h3>Дайджест раз в 4 часа</h3>
-            <p><code>--force-after-minutes 240</code> присылает дайджест, если то же состояние не отправлено, даже пока вы редактируете. Автопуша нет; часовой минимум сохраняется.</p>
-          </div>
-        </div>
-        <figure class="mockup">
-          <img src="../assets/sync-notification-mockup.ru.png" alt="Целевое уведомление FlowCue Pro: брендированный баннер показывает репозиторий, ветку и число неотправленных коммитов. Текущее лёгкое уведомление osascript может показывать Script Editor и не имеет кнопок.">
-          <figcaption><a href="https://github.com/Jorgut/flowcue">FlowCue Pro</a>: целевое уведомление — брендированный баннер показывает репозиторий, ветку и число неотправленных коммитов. Текущее лёгкое уведомление osascript может показывать Script Editor и не имеет кнопок.</figcaption>
-        </figure>
-      </section>
 
-      <section id="why" aria-labelledby="why-title">
-        <h2 id="why-title">Почему это существует</h2>
-        <p class="section-note">Skill Atlas вырос из конкретного сбоя, а не из списка возможностей.</p>
-        <div class="grid two">
-          <div class="card">
-            <h3>Метка версии скрывала три слитых PR</h3>
-            <p>Исходная рабочая копия и копия, которую агент фактически загрузил, расходились на три
-              слитых пул-реквеста, при этом установленная строка версии выглядела актуальной.
-              <code>agents scan</code> сравнивает локальные копии Skill Atlas и сообщает
-              <code>version_mismatch</code>, а не доверяет метке.</p>
-          </div>
-          <div class="card">
-            <h3>У агентов были собственные копии проектов</h3>
-            <p>Один и тот же проект существовал в нескольких каталогах, и каждый открывался отдельным
-              инструментом. <code>projects audit</code> группирует вероятные дубликаты по нормализованному
-              git remote (подтверждено) или по имени каталога без учёта регистра (вероятно).</p>
-          </div>
-          <div class="card">
-            <h3>Документы в копиях разошлись</h3>
-            <p><code>AGENTS.md</code>, <code>CLAUDE.md</code> и файлы состояния различались между копиями,
-              поэтому представление агента зависело от того, какую рабочую копию он открыл.
-              Аудит хеширует эти документы и сообщает, какие копии различаются, не выводя их содержимое.</p>
-          </div>
-          <div class="card">
-            <h3>Настроенные файлы — не загруженные правила</h3>
-            <p>Наличие файла правил на диске не доказывает, что агент его прочитал. Лестница доказательств
-              останавливается на <code>configured</code>; загрузка во время выполнения никогда не утверждается,
-              а настроено, загружено и проверено при передаче остаются отдельными утверждениями.</p>
-          </div>
-        </div>
+      <section id="new" aria-labelledby="new-title">
+        <p class="kicker">Что изменилось</p>
+        <h2 id="new-title">Для реальности многих агентов.</h2>
+        <p class="section-note">Среда давно не один инструмент. Skill Atlas теперь покрывает слой передачи между инструментами, включая веб-агентов.</p>
+        <div class="grid three"><div class="card"><span class="num">01</span><h3>Любой агент через конфиг</h3><p>Добавьте инструмент в <code>~/.config/skill-atlas/agents.json</code>. Пути, переменные окружения и уровни доказательств задаются явно; форк не нужен.</p></div><div class="card"><span class="num">02</span><h3>Маршрутизация с учётом квоты</h3><p>Платные/бесплатные метки, возможности, приоритет и заявленное состояние квоты. <code>agents route</code> советует; он не входит в аккаунты и не переключает их.</p></div><div class="card"><span class="num">03</span><h3>Аренда задач</h3><p><code>task lease</code> фиксирует владельца задачи, ветку/коммит и срок. Это сигнал координации, а не скрытая блокировка файлов.</p></div><div class="card"><span class="num">04</span><h3>Переносимая передача</h3><p><code>checkpoint --export HANDOFF.md</code> даёт любому агенту или человеку компактное состояние без учётных данных.</p></div><div class="card"><span class="num">05</span><h3>Пакет для веб-агента</h3><p><code>--web-export DIR</code> создаёт готовый промпт, ограниченное дерево и необязательный проверенный diff для Grok, Muse, Perplexity или веб-версии Doubao.</p></div><div class="card"><span class="num">06</span><h3>Скучная надёжность</h3><p>Локальные сканы, расхождения версий, сводки синхронизации и напоминания. Доказательства заканчиваются на границе файлов.</p></div></div>
       </section>
 
       <section id="demo" aria-labelledby="demo-title">
-        <h2 id="demo-title">Демонстрация за 30 секунд</h2>
-        <p class="section-note">Сокращённый вывод реальных запусков. Количество инструментов, пути и хеши зависят от машины.</p>
-        <div class="demo">
-          <h3>Какие инструменты агентов и копии Skill Atlas существуют</h3>
-          <pre><code>python3 scripts/skill_atlas.py agents scan
+        <p class="kicker">Демо за 30 секунд</p>
+        <h2 id="demo-title">Одна команда, затем решение.</h2>
+        <p class="section-note">Это примеры; количество инструментов и пути будут другими. Ни одна команда не запускает агента и не отправляет код.</p>
+        <div class="demo"><div class="demo-item"><h3>Сканировать среду</h3><pre><code>python3 scripts/skill_atlas.py agents scan --format json
 
-## Summary
-- tools detected: 12
-- tools configured: 4
-- skill atlas copies: 2
-- version mismatch: false</code></pre>
+# сводка
+tools detected:      12
+tools configured:     4
+skill atlas copies:   1
+version mismatch:     false</code></pre></div><div class="demo-item"><h3>Выбрать резерв</h3><pre><code>python3 scripts/skill_atlas.py agents route \
+  --capability code --current codex
 
-          <h3>Где копии проектов разошлись</h3>
-          <pre><code>python3 scripts/skill_atlas.py projects audit \
-  --project ~/repos/widgets --project ~/worktrees/widgets-review
-
-## Duplicate groups
-### `git-remote:github.com/example/widgets` (git-remote)
-- divergent docs:
-  - AGENTS.md (2 distinct hashes)
-- canonical candidate: `/home/you/repos/widgets`
-- requires user confirmation: true</code></pre>
-
-          <h3>Оставить сообщение о передаче с квитанцием</h3>
-          <pre><code>python3 scripts/skill_atlas.py message send --project . --task issue-28 \
-  --from Codex --to "Claude Code" --summary "Review the camera diff" \
-  --requires-approval
-
-# Agent message: queued
-- state: queued
-- approval: pending
-- note: Local file transport only; the receiving agent has not been notified</code></pre>
-        </div>
+# current: Codex (quota exhausted)
+# suggested: OpenCode (free, code)</code></pre></div><div class="demo-item"><h3>Передача без общего чата</h3><pre><code>python3 scripts/skill_atlas.py checkpoint \
+  --project . --task issue-28 --agent Codex \
+  --summary "Исправление парсера завершено" \
+  --next-action "Добавить граничные тесты" \
+  --web-export .handoff/web --include-diff \
+  --export HANDOFF.md</code></pre></div></div>
       </section>
 
       <section id="how" aria-labelledby="how-title">
-        <h2 id="how-title">Как это работает</h2>
-        <p class="section-note">Три схемы объясняют всю модель. Никакого второго источника истины, никакого скрытого состояния.</p>
-
-        <figure>
-          <img src="../assets/roles.ru.svg" alt="Схема: один вышестоящий Git-репозиторий питает исходную рабочую копию на main, worktree (рабочее дерево) для каждой задачи, установочную копию только для чтения, процесс пул-реквеста и замороженный архив.">
-          <figcaption><strong>Единственный источник истины, четыре роли.</strong> Разработка идёт в worktree (рабочее дерево)
-            для каждой задачи; установочная копия доступна только для чтения; заменённые копии замораживаются как доказательства.
-            <a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/development-layout.md">Прочитать руководство по структуре</a>.</figcaption>
-        </figure>
-
-        <figure>
-          <img src="../assets/message-flow.ru.svg" alt="Схема: компактный конверт идёт от одного агента через локальный почтовый ящик к получателю, с квитанциями, которые можно только дописывать, и шлюзом одобрения человеком до завершения.">
-          <figcaption><strong>Передача — это квитанцие, а не допущение.</strong> Сообщение несёт краткое содержание
-            и короткие указатели на доказательства. Сообщения с отметкой об одобрении нельзя завершить,
-            пока человек их не одобрит.
-            <a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/agent-messaging.md">Прочитать руководство по сообщениям</a>.</figcaption>
-        </figure>
-
-        <figure>
-          <img src="../assets/evidence-ladder.ru.svg" alt="Схема: три уровня доказательств — не обнаружено, обнаружено и сконфигурировано, — где загрузка во время выполнения отмечена как не утверждаемая.">
-          <figcaption><strong>Доказательства заканчиваются там, где заканчиваются файлы.</strong> Сканирование сообщает
-            только файловые доказательства; загрузка во время выполнения никогда не утверждается,
-            а пути-кандидаты не могут достичь <code>configured</code>.
-            <a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/agent-environments.md">Прочитать руководство по сканированию</a>.</figcaption>
-        </figure>
+        <p class="kicker">Как это работает</p>
+        <h2 id="how-title">Один источник истины, явные доказательства.</h2>
+        <p class="section-note">Skill Atlas — слой координации над инструментами. Git остаётся источником истины; у каждого утверждения есть уровень.</p>
+        <div class="grid three"><div class="card"><span class="num">01</span><h3>Источник, worktree, установка</h3><p>Исходный checkout — авторитет. Задачи используют ветки/worktree. Установленная копия — развёртывание, не второй источник.</p></div><div class="card"><span class="num">02</span><h3>Лесенка доказательств</h3><p>not-detected → detected → configured. Configured — файловое доказательство; loaded и handoff-verified — отдельные, более сильные утверждения.</p></div><div class="card"><span class="num">03</span><h3>Передачи — артефакты</h3><p>Переносимый HANDOFF или веб-пакет — проверяемый артефакт. Он не доказывает, что агент его прочитал, или что тесты прошли.</p></div></div>
       </section>
 
-      <section id="refuses" aria-labelledby="refuses-title">
-        <h2 id="refuses-title">Что он делает и от чего отказывается</h2>
-        <p class="section-note">Граница — часть продукта, а не дисклеймер.</p>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr><th scope="col">Он сообщает и планирует</th><th scope="col">От чего он отказывается</th></tr>
-            </thead>
-            <tbody>
-              <tr><td>Какие инструменты агентов оставляют доказательства локально и на какие корни правил и навыков они указывают</td><td class="refuse">Отправлять что-либо по сети по умолчанию; публичный поиск выполняется только с явными опциями и настроенным доступом</td></tr>
-              <tr><td>Где находятся копии Skill Atlas, их версии, псевдонимы и флаг несовпадения</td><td class="refuse">Доверять метке версии или утверждать, что агент загрузил копию, которую он не загружал</td></tr>
-              <tr><td>Где существуют копии проектов, какие выглядят дубликатами и какие документы различаются</td><td class="refuse">Выводить, хранить или сравнивать содержимое этих документов проектов</td></tr>
-              <tr><td>Инвентаризация навыков, дубликаты, планы обновления и объединения</td><td class="refuse">Запускать инструменты агентов, выполнять сторонний код или запускать другого агента</td></tr>
-              <tr><td>Рекомендации навыков, моделей и инструментов, оценённые по общей рубрике</td><td class="refuse">Выдумывать бенчмарки, цены, доступность или постоянный рейтинг моделей</td></tr>
-              <tr><td>Необязательные локальные сообщения о передаче с квитанциями и шлюзом одобрения человеком</td><td class="refuse">Автоматически перемещать, сливать, архивировать или удалять файлы</td></tr>
-            </tbody>
-          </table>
-        </div>
+      <section id="why" aria-labelledby="why-title">
+        <p class="kicker">Зачем это</p>
+        <h2 id="why-title">Проблема была не в «навык не установлен».</h2>
+        <p class="section-note">Разные агенты тихо видели разные среды, и никто не мог доказать, какая версия актуальна.</p>
+        <div class="grid two"><div class="card"><span class="num">01</span><h3>Метка версии скрыла три PR</h3><p>Исходный checkout и копия, которую загрузил агент, различались на три слитых PR, хотя строка версии выглядела актуальной.</p></div><div class="card"><span class="num">02</span><h3>Копии разошлись</h3><p>Один проект существовал в нескольких каталогах, открывался разными инструментами, с разными AGENTS/CLAUDE/state.</p></div><div class="card"><span class="num">03</span><h3>Передачи были предположениями</h3><p>Сообщение отправлено; загрузил ли его получатель и одобрил ли человек — отдельный вопрос.</p></div><div class="card"><span class="num">04</span><h3>Веб-агенты остались в стороне</h3><p>Grok, Muse, Perplexity и Doubao не видят локальный репозиторий. Ручной ограниченный пакет честнее, чем притворяться, что видят.</p></div></div>
+      </section>
+
+      <section id="limits" aria-labelledby="limits-title">
+        <p class="kicker">Границы</p>
+        <h2 id="limits-title">Что сообщает и от чего отказывается.</h2>
+        <p class="section-note">Граница — часть продукта, а не дисклеймер. По умолчанию только чтение.</p>
+        <div class="limit-wrap"><table><thead><tr><th>Сообщает и планирует</th><th>Отказывается</th></tr></thead><tbody><tr><td>Какие инструменты оставляют локальные доказательства и на какие корни правил/навыков указывают</td><td class="refuse">По умолчанию отправлять содержимое проекта в сеть; публичный поиск — только явно</td></tr><tr><td>Где находятся копии Skill Atlas, их версии, алиасы и флаг расхождения</td><td class="refuse">Доверять метке версии или утверждать, что агент загрузил копию</td></tr><tr><td>Дубли корней проектов и различия проектных документов</td><td class="refuse">Печатать, хранить или сравнивать приватное содержимое документов</td></tr><tr><td>Владение задачами, переносимые передачи и веб-пакеты</td><td class="refuse">Входить в аккаунты, переключать их, читать API квот или запускать агента</td></tr><tr><td>Советовать маршрут по заявленным квотам и возможностям</td><td class="refuse">Выдумывать биллинг, бенчмарки или гарантированную доступность</td></tr><tr><td>Результаты сканов, файлы передач и тесты как доказательства</td><td class="refuse">Заявлять о загрузке в рантайме без проверки рантайма</td></tr></tbody></table></div>
       </section>
 
       <section id="start" aria-labelledby="start-title">
-        <h2 id="start-title">С чего начать</h2>
-        <p class="section-note">Подробная документация находится в репозитории; каждая страница указывает свои ограничения.</p>
-        <div class="links">
-          <a href="https://github.com/Jorgut/skill-atlas/blob/main/README.md"><strong>README</strong><span>Что делает, установка, рабочие процессы</span></a>
-          <a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/development-layout.md"><strong>Установка и структура разработки</strong><span>Исходники, worktree (рабочее дерево), установка, архив</span></a>
-          <a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/agent-environments.md"><strong>Сканирование локальной среды агентов</strong><span>Уровни доказательств и ограничения</span></a>
-          <a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/project-root-audit.md"><strong>Аудит корневых каталогов проектов</strong><span>Дубликаты копий и разошедшиеся документы</span></a>
-          <a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/agent-messaging.md"><strong>Сообщения о передаче между агентами</strong><span>Конверты, квитанция, одобрение</span></a>
-          <a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/disk-scan.md"><strong>Аудит диска</strong><span>Место, риск, опциональная очистка</span></a>
-          <a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/sync-notify.md"><strong>Уведомления о синхронизации</strong><span>Неотправленные коммиты, опциональные хуки</span></a>
-          <a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/start.md"><strong>Первый запуск</strong><span>Пять безопасных команд и порядок</span></a>
-          <a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/cli-reference.md"><strong>Справочник CLI</strong><span>Каждая команда и флаг</span></a>
-        </div>
+        <p class="kicker">Начните здесь</p>
+        <h2 id="start-title">Одна безопасная первая команда.</h2>
+        <p class="section-note">Начните с тура. Он не сканирует и не меняет файлы, а показывает подходящий порядок.</p>
+        <div class="links"><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/start.md"><strong>Первый запуск</strong><span>Пять безопасных команд</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/agent-environments.md"><strong>Скан локальной среды</strong><span>Каталог, уровни, ограничения</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/agent-routing.md"><strong>Маршрутизация агентов</strong><span>Платно/бесплатно, квоты, резерв</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/task-leases.md"><strong>Аренда задач</strong><span>Владение для команд</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/web-agent-handoff.md"><strong>Передача веб-агенту</strong><span>Ручной пакет</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/sync-notify.md"><strong>Напоминания синхронизации</strong><span>Неотправленные коммиты, ignore</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/cli-reference.md"><strong>CLI-справочник</strong><span>Все команды и флаги</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/README.md"><strong>README</strong><span>Функции, установка, процессы</span></a></div>
       </section>
     </div>
   </main>
 
   <footer>
     <div class="wrap">
-      <span>Skill Atlas · 0.14.0-beta · приоритет локальной работы, только для чтения по умолчанию.</span>
-      <span><a href="https://github.com/Jorgut/skill-atlas">GitHub</a> · <a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/GETTING_STARTED.ru.md">Руководство для начинающих</a> · без трекеров и cookie</span>
+      <span>Skill Atlas · 0.20.1-beta · локально, по умолчанию только чтение.</span>
+      <span><a href="https://github.com/Jorgut/skill-atlas">GitHub</a> · <a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/GETTING_STARTED.ru.md">Руководство</a> · без трекеров и cookie</span>
     </div>
   </footer>
 </body>
