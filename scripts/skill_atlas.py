@@ -23,6 +23,7 @@ import start_guide
 import task_lease
 import trust_pins
 import outcomes
+import handoff_context
 import handoff_advisor
 import project_roots
 import feedback_loop
@@ -1052,6 +1053,40 @@ def handle_disk(args: argparse.Namespace) -> None:
         disk_scan.emit_markdown(result)
 
 
+def handle_context(args: argparse.Namespace) -> None:
+    try:
+        if args.action == "record":
+            result = handoff_context.record(args.project, args.task, args.agent, args.phase,
+                                            args.source, args.bytes, args.tokens,
+                                            args.evidence, args.note)
+        elif args.action == "report":
+            result = handoff_context.report(args.project, args.task)
+        else:
+            result = handoff_context.budget(args.project, args.task)
+    except (handoff_context.ContextError, agent_handoff.HandoffError) as exc:
+        print(f"Skill Atlas context refused: {exc}", file=sys.stderr)
+        raise SystemExit(2) from None
+    if args.format == "json":
+        json_print(result)
+    else:
+        handoff_context.emit_markdown(args.action, result)
+
+
+def add_context_commands(subparsers: argparse._SubParsersAction) -> None:
+    context = subparsers.add_parser(
+        "context", help="Measure the context a handoff costs, without reading sessions.")
+    actions = context.add_subparsers(dest="action", required=True)
+    budget = actions.add_parser("budget", help="Estimate the record size and a full rescan cost.")
+    handoff_context.add_common_arguments(budget)
+    budget.set_defaults(handler=handle_context)
+    record = actions.add_parser("record", help="Record declared context usage for a task.")
+    handoff_context.add_record_arguments(record)
+    record.set_defaults(handler=handle_context)
+    report = actions.add_parser("report", help="Combine the budget with declared usage.")
+    handoff_context.add_common_arguments(report)
+    report.set_defaults(handler=handle_context)
+
+
 def handle_outcome(args: argparse.Namespace) -> None:
     try:
         if args.action == "record":
@@ -1370,6 +1405,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     add_evidence_commands(subparsers)
     add_trust_commands(subparsers)
     add_outcome_commands(subparsers)
+    add_context_commands(subparsers)
     add_sync_commands(subparsers)
     add_agents_commands(subparsers)
     add_disk_commands(subparsers)
