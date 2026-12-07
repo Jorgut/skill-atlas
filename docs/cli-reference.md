@@ -221,6 +221,31 @@ Since checkpoint schema version 2, the record also carries a `snapshot` block:
 - `coverage` — included and excluded classes (ignored files, submodule contents, `.agent-state`,
   oversized untracked files, timestamps), the untracked hash limit, and any path that was not hashed.
 
+### `evidence diff`
+
+`evidence diff` turns the resume comparison into a standalone, structured report:
+
+```bash
+python3 <skill-root>/scripts/skill_atlas.py evidence diff --project . --task issue-28
+python3 <skill-root>/scripts/skill_atlas.py evidence diff --project . --task issue-28 --format json
+```
+
+JSON returns `{status, task, state_file, resolved_from, schema_version, record,
+current, same_snapshot, fields, classes, test_evidence, summary, notes}`:
+
+- `fields` — recorded and current values for branch, commit, change count, status
+  digest, content digest, and (schema 2) head tree and snapshot id, each with a
+  `changed` flag;
+- `classes` — added, removed and modified paths per tracked-staged,
+  tracked-unstaged and untracked class, with counts;
+- `test_evidence` — `valid`, `stale`, `unbound` or `not-run`, with a reason and the
+  changed classes when stale;
+- `summary` — short human-readable lines; `same_snapshot` is `null` for schema 1.
+
+A missing record returns `status: no-checkpoint` with `searched_worktrees`. The
+command never writes; use `resume` when the receiver also needs the checkpoint
+body and warnings.
+
 ### Cross-worktree resume
 
 `resume` checks the current worktree first, then every linked worktree of the

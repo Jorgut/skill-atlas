@@ -870,6 +870,28 @@ def handle_agent(args: argparse.Namespace) -> None:
         agent_handoff.emit_markdown(result)
 
 
+def handle_evidence_diff(args: argparse.Namespace) -> None:
+    try:
+        result = agent_handoff.evidence_diff(args.project, args.task)
+    except agent_handoff.HandoffError as exc:
+        print(f"Skill Atlas evidence diff refused: {exc}", file=sys.stderr)
+        raise SystemExit(2) from None
+    if args.format == "json":
+        json_print(result)
+    else:
+        agent_handoff.emit_evidence_diff_markdown(result)
+
+
+def add_evidence_commands(subparsers: argparse._SubParsersAction) -> None:
+    evidence = subparsers.add_parser(
+        "evidence", help="Compare a saved task record with the current workspace.")
+    actions = evidence.add_subparsers(dest="action", required=True)
+    diff = actions.add_parser(
+        "diff", help="Show a structured field-by-field and class-by-class evidence diff.")
+    agent_handoff.add_diff_arguments(diff)
+    diff.set_defaults(handler=handle_evidence_diff)
+
+
 def handle_handoff_advice(args: argparse.Namespace) -> None:
     try:
         result = handoff_advisor.advise(args)
@@ -1264,6 +1286,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     add_monitor_commands(subparsers)
     add_market_commands(subparsers)
     add_agent_commands(subparsers)
+    add_evidence_commands(subparsers)
     add_sync_commands(subparsers)
     add_agents_commands(subparsers)
     add_disk_commands(subparsers)

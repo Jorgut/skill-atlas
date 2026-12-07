@@ -543,6 +543,7 @@ For task continuity use the platform-neutral commands in
 - `checkpoint`: save a task-scoped Git evidence snapshot after a meaningful milestone.
 - `handoff`: record what was completed, what remains, and the next safe action.
 - `resume`: perform read-only verification before accepting a handoff.
+- `evidence diff`: structured, read-only comparison of a saved record with the current workspace.
 - `sync status`: read-only Git branch/upstream/ahead/behind/dirty check for handoff reminders; never fetches or pushes.
 - `sync notify`: opt-in notification for explicit projects/registry and their worktrees; silent when clean, deduplicated, never pushes.
 - `closeout audit`: run bundled read-only project inventory.

@@ -116,6 +116,10 @@ snapshot id: when the workspace changes afterwards, resume reports the evidence
 as `stale` and lists the changed classes, while changes to ignored build output
 do not invalidate it.
 
+`evidence diff` prints the same comparison as a standalone structured report:
+recorded versus current values for each field, per-class added and removed paths,
+and the test-evidence state. It is read-only and does not require `resume`.
+
 `resume` also looks for the task record in sibling worktrees of the same
 repository. When it finds one, it verifies the **origin** worktree's current
 state, reports `resolved_from`, and describes the receiver's branch, commit and
