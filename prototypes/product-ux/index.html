@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'"><title>Skill Atlas · Evidence Workspace</title>
+<style>
+:root{color-scheme:dark;--bg:#17191c;--panel:#202328;--line:#353a42;--text:#f1f0eb;--muted:#afb6c2;--blue:#5686f5}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,sans-serif}header{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:18px 28px;border-bottom:1px solid var(--line)}header strong{font-size:18px}small,.muted{color:var(--muted)}.shell{display:grid;grid-template-columns:244px minmax(0,1fr);min-height:calc(100vh - 70px)}aside{border-right:1px solid var(--line);padding:26px 16px}nav{display:grid;gap:8px}button,input{font:inherit;color:inherit}button,.action{border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:10px 14px;cursor:pointer;text-align:left}button:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:3px}button[aria-pressed="true"]{border-color:var(--blue);background:#29344d}nav button{display:flex;align-items:center;gap:12px}nav img{width:38px;height:38px}main{padding:36px clamp(20px,5vw,64px);max-width:1250px;min-width:0}h1{font-size:clamp(28px,4vw,44px);letter-spacing:-.045em;line-height:1.1;margin:10px 0}h2{font-size:19px;margin:28px 0 12px}p{max-width:75ch}label{display:block}input[type=file]{max-width:100%;margin:8px 0}input[type=search]{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%;max-width:420px}.toolbar{display:flex;flex-wrap:wrap;align-items:end;gap:16px;padding:18px 0}.notice{border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:8px;padding:14px 18px;overflow-wrap:anywhere}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:24px 0}.stat,.record{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:18px;min-width:0;overflow-wrap:anywhere}.stat b{display:block;font-size:28px;font-weight:500}.records{display:grid;gap:10px}.record h3{margin:0 0 8px;font-size:16px}.record p{margin:4px 0;white-space:pre-wrap}.record .tag{color:#a9c2ff;font-size:13px}footer{margin-top:35px;color:var(--muted);font-size:12px}@media(max-width:720px){header{padding:14px 18px}.shell{display:block}aside{border-right:0;border-bottom:1px solid var(--line);padding:12px}nav{grid-template-columns:repeat(3,minmax(0,1fr))}nav button{flex-direction:column;padding:8px 4px;font-size:12px;gap:4px}main{padding:24px 18px}.toolbar{align-items:start;flex-direction:column}}
+</style></head><body>
+<header><strong>Skill Atlas <small> / Workspace</small></strong><small>V0.1 · Offline prototype</small></header>
+<div class="shell"><aside><nav aria-label="Evidence domains">
+<button data-view="matrix" aria-pressed="true"><img src="../../docs/assets/brand/motion/matrix.svg" alt="">Matrix</button>
+<button data-view="atlas" aria-pressed="false"><img src="../../docs/assets/brand/motion/atlas.svg" alt="">Atlas</button>
+<button data-view="orchestration" aria-pressed="false"><img src="../../docs/assets/brand/motion/orchestration.svg" alt="">Orchestration</button>
+</nav><p class="muted">Navigation modes, not live agent states.</p></aside>
+<main><small id="eyebrow">01 / ENVIRONMENT EVIDENCE</small><h1 id="title">Matrix</h1><p id="description"></p>
+<div class="toolbar"><label>Import CLI JSON reports<input id="files" type="file" accept=".json,application/json" multiple></label><button id="clear">Clear all</button></div>
+<p class="notice" id="status" role="status">No reports imported. Nothing has been scanned.</p>
+<label for="filter">Filter visible records</label><input id="filter" type="search" placeholder="Search names, states or paths">
+<div id="content"></div><footer>Read-only display · No network · No persistence · Imported snapshots are not runtime verification.</footer></main></div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), store=Object.create(null);
+const modes={matrix:["01 / ENVIRONMENT EVIDENCE","Matrix","Inspect tool-specific file evidence and Skill Atlas copy versions."],atlas:["02 / PROJECT EVIDENCE","Atlas","Inspect project duplicates and document hash divergence. Recommendations remain proposals."],orchestration:["03 / HANDOFF EVIDENCE","Orchestration","Inspect Git summary and local inbox records. No dispatch or live agent monitoring."]};
+let view="matrix",generation=0;
+function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);if(cls)n.className=cls;return n}
+const obj=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
+const arr=Array.isArray;
+const str=x=>typeof x==="string"?x:"Not reported";
+const num=x=>Number.isFinite(x)&&x>=0?String(x):"Not reported";
+const bool=x=>typeof x==="boolean"?(x?"Yes":"No"):"Not reported";
+const records=(x,keys)=>arr(x)&&x.every(y=>obj(y)&&keys.every(k=>typeof y[k]==="string"));
+function classify(x){
+ if(!obj(x))throw Error("Expected a JSON object");
+ const matches=[];
+ if(x.schema_version===1&&obj(x.scan)&&obj(x.summary)&&records(x.tools,["id","name","level"])&&arr(x.skill_atlas_copies)&&x.skill_atlas_copies.every(obj))matches.push("agents");
+ if(x.schema_version===1&&obj(x.audit)&&obj(x.summary)&&records(x.projects,["path","name"])&&arr(x.duplicate_groups)&&x.duplicate_groups.every(obj))matches.push("projects");
+ if(x.status==="ok"&&typeof x.project==="string"&&typeof x.summary==="string"&&typeof x.checkpoint_suggested==="boolean"&&arr(x.actions)&&Number.isFinite(x.dirty))matches.push("sync");
+ if(x.status==="ok"&&typeof x.task==="string"&&typeof x.agent==="string"&&records(x.messages,["id","from","to","status","summary"])&&Number.isFinite(x.count))matches.push("inbox");
+ if(matches.length!==1)throw Error("Unsupported or ambiguous report shape");
+ return matches[0];
+}
+function section(title,type,stats,rows,notes){
+ const root=$("content"), entry=store[type];root.append(el("h2",title));
+ if(!entry){root.append(el("p","Not imported. No evidence available.","notice"));return}
+ root.append(el("p","Source: "+entry.name+" · imported snapshot","muted"));
+ if(notes)root.append(el("p",notes,"muted"));
+ const grid=el("div",undefined,"stats");for(const [label,value] of stats){const d=el("div",undefined,"stat");d.append(el("small",label),el("b",value));grid.append(d)}root.append(grid);
+ const q=$("filter").value.trim().toLowerCase(),list=el("div",undefined,"records");
+ let shown=0;for(const row of rows){if(q&&!row.join(" ").toLowerCase().includes(q))continue;const d=el("article",undefined,"record");d.append(el("h3",row[0]),el("p",row[1],"tag"));for(const line of row.slice(2))d.append(el("p",line));list.append(d);shown++}
+ if(!shown)list.append(el("p",rows.length?"No matching records.":"Report contains no records in this section.","notice"));root.append(list)
+}
+function render(){
+ const [eyebrow,title,desc]=modes[view];$("eyebrow").textContent=eyebrow;$("title").textContent=title;$("description").textContent=desc;$("content").replaceChildren();
+ for(const b of document.querySelectorAll("nav button"))b.setAttribute("aria-pressed",String(b.dataset.view===view));
+ if(view==="matrix"){const x=store.agents?.data,s=x?.summary??{};section("Tool evidence","agents",[["Detected",num(s.tools_detected)],["Configured",num(s.tools_configured)],["Atlas copies",num(s.skill_atlas_copies)],["Version mismatch",bool(s.version_mismatch)]],(x?.tools??[]).map(t=>[t.name,str(t.level),"Tool ID: "+t.id,"Evidence paths: "+(arr(t.evidence_paths)?t.evidence_paths.map(p=>typeof p==="string"?p:JSON.stringify(p)).join("; "):"Not reported")]).concat((x?.skill_atlas_copies??[]).map(c=>[str(c.path),"Skill Atlas copy","Version: "+str(c.version),"Readable: "+bool(c.readable)])),"File evidence only. Configured does not mean loaded or running.")}
+ if(view==="atlas"){const x=store.projects?.data,s=x?.summary??{};section("Project audit","projects",[["Projects",num(s.projects)],["Duplicate groups",num(s.duplicate_groups)],["Divergent docs",num(s.divergent_docs)]],(x?.duplicate_groups??[]).map(g=>[str(g.identity),str(g.evidence),...(arr(g.paths)?g.paths.map(str):[]),"Divergent docs: "+(arr(g.divergent_docs)?g.divergent_docs.map(d=>str(d?.name)).join(", "):"Not reported")]).concat((x?.projects??[]).map(p=>[p.name,"Project record",p.path])),"Duplicate identity is evidence, not authority. No cleanup is executed.")}
+ if(view==="orchestration"){const x=store.sync?.data;section("Git handoff readiness","sync",[["Dirty",num(x?.dirty)],["Ahead",num(x?.ahead)],["Behind",num(x?.behind)],["Checkpoint suggested",bool(x?.checkpoint_suggested)]],x?[[str(x.project),"Advisory snapshot",x.summary,...x.actions.map(str)]]:[],"Local tracking refs may be stale. No commit or push is executed.");
+ const m=store.inbox?.data;section("Local inbox","inbox",[["Reported count",num(m?.count)],["Returned",num(m?.returned)],["Truncated",bool(m?.truncated)]],(m?.messages??[]).map(t=>[t.summary,t.status,t.from+" → "+t.to,"Approval: "+str(t.approval),"Message ID: "+t.id]),m?"Task: "+m.task+" · Recipient: "+m.agent+". Queued is not delivered; recorded status is not independently verified.":"No recipient evidence.")}
+}
+for(const b of document.querySelectorAll("nav button"))b.addEventListener("click",()=>{view=b.dataset.view;render()});
+$("filter").addEventListener("input",render);
+$("clear").addEventListener("click",()=>{generation++;for(const k of Object.keys(store))delete store[k];$("files").value="";$("filter").value="";$("status").textContent="All reports cleared. No evidence available.";render()});
+$("files").addEventListener("change",async e=>{const token=++generation,notes=[];for(const f of e.target.files){try{if(f.size>10*1024*1024)throw Error("File exceeds 10 MiB limit");const data=JSON.parse(await f.text());if(token!==generation)return;const type=classify(data);store[type]={name:f.name,data};notes.push(f.name+": "+type+" imported")}catch(err){notes.push(f.name+": rejected ("+err.message+")")}}if(token!==generation)return;$("status").textContent=notes.join(" · ")||"No files selected.";render()});
+render();
+</script></body></html>
