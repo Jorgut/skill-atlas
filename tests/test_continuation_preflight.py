@@ -82,5 +82,44 @@ class PreflightTests(unittest.TestCase):
         self.assertEqual(result["findings"][0]["reason"], "local-evidence-unavailable")
 
 
+class PreflightGitIntegrationTests(unittest.TestCase):
+    def setUp(self):
+        import subprocess
+        import tempfile
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.project = Path(self.temp.name)
+        def git(*args):
+            subprocess.run(["git", "-C", str(self.project), *args], check=True,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        git("init", "-q")
+        git("config", "user.email", "test@example.invalid")
+        git("config", "user.name", "Tests")
+        (self.project / "README.md").write_text("# fixture\n", encoding="utf-8")
+        git("add", "README.md")
+        git("commit", "-qm", "initial")
+
+    def test_live_local_lease(self):
+        cp.task_lease.acquire(self.project, "a", "Other", ttl_minutes=10)
+        result = cp.preflight(self.project, "Codex", state(task("a")))
+        self.assertEqual(result["findings"][0]["reason"], "active-lease-other-agent")
+        self.assertFalse(result["dispatch_authorized"])
+
+    def test_live_checkpoint_freshness(self):
+        from argparse import Namespace
+        cp.agent_handoff.run(Namespace(command="checkpoint", project=str(self.project),
+            task="a", agent="Codex", summary="fixture", next_action="verify",
+            completed=["a"], remaining=[], test_command="fixture claim",
+            test_result="passed", test_exit_code=0, export=None, web_export=None,
+            include_diff=False))
+        snapshot = state(task("a", "verified", ["test"]))
+        before = cp.preflight(self.project, "Codex", snapshot)
+        self.assertEqual(before["findings"][0]["reason"], "independent-verification-required")
+        (self.project / "README.md").write_text("# changed\n", encoding="utf-8")
+        after = cp.preflight(self.project, "Codex", snapshot)
+        self.assertEqual(after["findings"][0]["reason"], "checkpoint-missing-or-changed")
+        self.assertFalse(after["dispatch_authorized"])
+
+
 if __name__ == "__main__":
     unittest.main()
