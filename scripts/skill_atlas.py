@@ -21,6 +21,7 @@ import sync_setup
 import sync_helper
 import start_guide
 import task_lease
+import trust_pins
 import handoff_advisor
 import project_roots
 import feedback_loop
@@ -1050,6 +1051,38 @@ def handle_disk(args: argparse.Namespace) -> None:
         disk_scan.emit_markdown(result)
 
 
+def handle_trust(args: argparse.Namespace) -> None:
+    try:
+        if args.action == "pin":
+            result = trust_pins.pin(args)
+        elif args.action == "verify":
+            result = trust_pins.verify(args)
+        else:
+            result = trust_pins.list_pins(args)
+    except trust_pins.TrustError as exc:
+        print(f"Skill Atlas trust refused: {exc}", file=sys.stderr)
+        raise SystemExit(2) from None
+    if args.format == "json":
+        json_print(result)
+    else:
+        trust_pins.emit_markdown(args.action, result)
+
+
+def add_trust_commands(subparsers: argparse._SubParsersAction) -> None:
+    trust = subparsers.add_parser(
+        "trust", help="Pin and verify reviewed skill resources by digest.")
+    actions = trust.add_subparsers(dest="action", required=True)
+    pin = actions.add_parser("pin", help="Record a digest pin for a skill directory.")
+    trust_pins.add_pin_arguments(pin)
+    pin.set_defaults(handler=handle_trust)
+    listing = actions.add_parser("list", help="List recorded pins.")
+    trust_pins.add_list_arguments(listing)
+    listing.set_defaults(handler=handle_trust)
+    verify = actions.add_parser("verify", help="Recompute a pin and report changes.")
+    trust_pins.add_verify_arguments(verify)
+    verify.set_defaults(handler=handle_trust)
+
+
 def handle_sync_summary(args: argparse.Namespace) -> None:
     try:
         result = agent_handoff.sync_summary(args.project, dirty_threshold=args.dirty_min_files,
@@ -1287,6 +1320,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     add_market_commands(subparsers)
     add_agent_commands(subparsers)
     add_evidence_commands(subparsers)
+    add_trust_commands(subparsers)
     add_sync_commands(subparsers)
     add_agents_commands(subparsers)
     add_disk_commands(subparsers)

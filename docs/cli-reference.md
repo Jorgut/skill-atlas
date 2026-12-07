@@ -183,6 +183,25 @@ suggested actions are name-based heuristics and plans, not cleanup. See
 [Disk Usage Audit](disk-scan.md) for known roots, categories, the JSON contract,
 the `apply` result, and limitations.
 
+## Skill trust pins
+
+`trust` records and re-checks a reviewed skill directory by digest. See
+[Skill trust pins](trust-pins.md) for the manifest format and limits.
+
+```bash
+python3 <skill-root>/scripts/skill_atlas.py trust pin --path ~/.agents/skills/pdf
+python3 <skill-root>/scripts/skill_atlas.py trust list
+python3 <skill-root>/scripts/skill_atlas.py trust verify --id pdf
+python3 <skill-root>/scripts/skill_atlas.py trust verify --path ~/.agents/skills/pdf
+```
+
+`pin` writes `{id, path, uri, version, pinned_at, algorithm, digest, file_count,
+bytes, excludes, files}` to `trust-pins.json` under `--state-dir` (default
+`~/.local/share/skill-atlas`). `verify` returns `intact`, `changed` or
+`missing-path`, with added/removed/modified counts and up to 20 paths per class.
+It never executes the skill, never blocks loading, and makes no network call.
+There is no signature or publisher verification.
+
 ## Checkpoints, handoff, and Git sync status
 
 `checkpoint` and `handoff` save task evidence locally under `.agent-state/`; `--export HANDOFF.md` additionally writes a credential-free Markdown handoff for any agent or person. `--web-export DIR` writes a manual bundle for web-only agents (HANDOFF.md, WEB_AGENT_PROMPT.md, PROJECT_TREE.txt, and optional CHANGES.diff with --include-diff). `resume` reads the local state back

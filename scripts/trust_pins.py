@@ -1,0 +1,306 @@
+#!/usr/bin/env python3
+"""Local digest pins for reviewed skill resources.
+
+A pin records what a skill directory looked like when a person reviewed it:
+a tree digest, the file map behind that digest, and optional provenance
+(uri, version). Verification recomputes the digest and reports what changed.
+
+Nothing here executes a skill, opens a network connection, or blocks loading.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import stat
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+SCHEMA_VERSION = 1
+ALGORITHM = "sha256-tree-v1"
+PIN_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+DEFAULT_EXCLUDES = (".git", "node_modules", "__pycache__", ".venv", ".DS_Store")
+DEFAULT_STATE = Path.home() / ".local" / "share" / "skill-atlas" / "trust-pins.json"
+
+
+class TrustError(ValueError):
+    """Unsafe or unsupported pin request."""
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _state_file(state_dir: str | None) -> Path:
+    if state_dir:
+        return Path(state_dir).expanduser().resolve() / "trust-pins.json"
+    return DEFAULT_STATE
+
+
+def _load(path: Path) -> dict[str, Any]:
+    if not path.is_file():
+        return {"schema_version": SCHEMA_VERSION, "pins": {}}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise TrustError(f"Pin file is unreadable: {path}") from exc
+    if not isinstance(data, dict) or data.get("schema_version") != SCHEMA_VERSION:
+        raise TrustError("Pin file requires schema_version=1")
+    if not isinstance(data.get("pins"), dict):
+        raise TrustError("Pin file requires a 'pins' object")
+    return data
+
+
+def _save(path: Path, data: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    handle, name = tempfile.mkstemp(prefix=".trust-pins-", dir=path.parent)
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            stream.write(payload)
+        os.replace(name, path)
+    finally:
+        if os.path.exists(name):
+            os.unlink(name)
+
+
+def _excluded(relative: Path, excludes: tuple[str, ...]) -> bool:
+    return any(part in excludes for part in relative.parts)
+
+
+def _file_entry(path: Path, relative: str) -> dict[str, Any]:
+    details = path.lstat()
+    if stat.S_ISLNK(details.st_mode):
+        target = os.readlink(path)
+        return {"kind": "symlink", "size": 0,
+                "sha256": hashlib.sha256(target.encode("utf-8", "surrogateescape")).hexdigest()}
+    if not stat.S_ISREG(details.st_mode):
+        return {"kind": "skipped", "size": 0, "sha256": None}
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return {"kind": "file", "size": details.st_size, "sha256": digest.hexdigest()}
+
+
+def tree_snapshot(root: Path, excludes: tuple[str, ...] = DEFAULT_EXCLUDES) -> dict[str, Any]:
+    """Hash a skill directory: sorted relative paths plus content digests."""
+    root = Path(root).expanduser().resolve()
+    if not root.is_dir():
+        raise TrustError("Skill path is not a directory")
+    files: dict[str, dict[str, Any]] = {}
+    total = 0
+    for current, directories, names in os.walk(root, followlinks=False):
+        base = Path(current)
+        directories[:] = sorted(d for d in directories
+                                if not _excluded((base / d).relative_to(root), excludes))
+        for name in sorted(names):
+            path = base / name
+            relative = path.relative_to(root).as_posix()
+            if _excluded(Path(relative), excludes):
+                continue
+            try:
+                entry = _file_entry(path, relative)
+            except OSError as exc:
+                raise TrustError(f"Cannot read {relative}: {exc.strerror}") from exc
+            files[relative] = entry
+            total += entry["size"]
+    material = "\n".join(
+        f"{name}\0{entry['kind']}\0{entry['size']}\0{entry['sha256']}"
+        for name, entry in sorted(files.items())
+    ).encode("utf-8")
+    return {
+        "algorithm": ALGORITHM,
+        "digest": "sha256:" + hashlib.sha256(material).hexdigest(),
+        "file_count": len(files),
+        "bytes": total,
+        "files": files,
+    }
+
+
+def _detected_version(root: Path) -> str | None:
+    manifest = root / "skill.json"
+    if not manifest.is_file():
+        return None
+    try:
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    version = data.get("version")
+    return version if isinstance(version, str) and version.strip() else None
+
+
+def pin(args: argparse.Namespace) -> dict[str, Any]:
+    root = Path(args.path).expanduser().resolve()
+    if not root.is_dir():
+        raise TrustError("--path must be an existing directory")
+    identifier = (getattr(args, "id", None) or root.name).strip()
+    if not PIN_ID.fullmatch(identifier):
+        raise TrustError("Pin id must use 1-64 letters, numbers, dots, dashes or underscores")
+    snapshot = tree_snapshot(root, DEFAULT_EXCLUDES)
+    target = _state_file(getattr(args, "state_dir", None))
+    data = _load(target)
+    previous = data["pins"].get(identifier)
+    entry = {
+        "id": identifier,
+        "path": str(root),
+        "uri": getattr(args, "uri", None),
+        "version": getattr(args, "version", None) or _detected_version(root),
+        "pinned_at": _now(),
+        "excludes": list(DEFAULT_EXCLUDES),
+        **snapshot,
+    }
+    data["pins"][identifier] = entry
+    _save(target, data)
+    return {
+        "status": "pinned",
+        "id": identifier,
+        "pin_file": str(target),
+        "digest": entry["digest"],
+        "file_count": entry["file_count"],
+        "bytes": entry["bytes"],
+        "version": entry["version"],
+        "replaced_path": previous.get("path") if previous and previous.get("path") != str(root) else None,
+        "notes": "Local pin only; the skill was not executed and no network call was made",
+    }
+
+
+def _resolve_pin(data: dict[str, Any], args: argparse.Namespace) -> tuple[str, dict[str, Any]]:
+    pins = data["pins"]
+    identifier = getattr(args, "id", None)
+    path = getattr(args, "path", None)
+    if identifier:
+        entry = pins.get(identifier)
+        if entry is None:
+            raise TrustError(f"Not pinned: {identifier}")
+        return identifier, entry
+    if not path:
+        raise TrustError("Provide --id or --path")
+    resolved = str(Path(path).expanduser().resolve())
+    for name, entry in pins.items():
+        if entry.get("path") == resolved:
+            return name, entry
+    raise TrustError(f"No pin for path: {resolved}")
+
+
+def verify(args: argparse.Namespace) -> dict[str, Any]:
+    target = _state_file(getattr(args, "state_dir", None))
+    data = _load(target)
+    identifier, entry = _resolve_pin(data, args)
+    root = Path(entry["path"])
+    base = {
+        "id": identifier,
+        "path": str(root),
+        "pin_file": str(target),
+        "pinned_at": entry.get("pinned_at"),
+        "recorded_digest": entry.get("digest"),
+        "recorded_version": entry.get("version"),
+        "notes": "Read-only comparison; the skill was not executed and nothing was modified",
+    }
+    if not root.is_dir():
+        return {**base, "status": "missing-path"}
+    current = tree_snapshot(root, tuple(entry.get("excludes") or DEFAULT_EXCLUDES))
+    pinned_files = entry.get("files") or {}
+    current_files = current["files"]
+    added = sorted(set(current_files) - set(pinned_files))
+    removed = sorted(set(pinned_files) - set(current_files))
+    modified = sorted(
+        name for name in set(pinned_files) & set(current_files)
+        if pinned_files[name].get("sha256") != current_files[name].get("sha256")
+        or pinned_files[name].get("kind") != current_files[name].get("kind")
+    )
+    same = entry.get("digest") == current["digest"]
+    return {
+        **base,
+        "status": "intact" if same else "changed",
+        "current_digest": current["digest"],
+        "current_version": _detected_version(root),
+        "counts": {"added": len(added), "removed": len(removed), "modified": len(modified)},
+        "added": added[:20],
+        "removed": removed[:20],
+        "modified": modified[:20],
+    }
+
+
+def list_pins(args: argparse.Namespace) -> dict[str, Any]:
+    target = _state_file(getattr(args, "state_dir", None))
+    data = _load(target)
+    entries = [
+        {key: entry.get(key) for key in
+         ("id", "path", "uri", "version", "digest", "file_count", "bytes", "pinned_at")}
+        for _, entry in sorted(data["pins"].items())
+    ]
+    return {"status": "ok", "pin_file": str(target), "count": len(entries), "pins": entries,
+            "notes": "Read-only list; nothing was verified"}
+
+
+def emit_markdown(action: str, result: dict[str, Any]) -> None:
+    if action == "list":
+        print("# Trust pins")
+        print(f"- pin file: `{result['pin_file']}`")
+        print(f"- pins: {result['count']}")
+        for item in result["pins"]:
+            print(f"- {item['id']}: {item['digest'][:19]}… files={item['file_count']} "
+                  f"version={item['version'] or 'unknown'}")
+            print(f"  - path: {item['path']}")
+        print(f"- note: {result['notes']}")
+        return
+    if action == "pin":
+        print(f"# Trust pin: {result['status']}")
+        print(f"- id: {result['id']}")
+        print(f"- digest: {result['digest']}")
+        print(f"- files: {result['file_count']} ({result['bytes']} bytes)")
+        print(f"- version: {result['version'] or 'unknown'}")
+        if result.get("replaced_path"):
+            print(f"- replaced path: {result['replaced_path']}")
+        print(f"- pin file: `{result['pin_file']}`")
+        print(f"- note: {result['notes']}")
+        return
+    print(f"# Trust verify: {result['status']}")
+    print(f"- id: {result['id']}")
+    print(f"- path: {result['path']}")
+    if result["status"] == "missing-path":
+        print("- note: the pinned path no longer exists")
+        return
+    print(f"- recorded: {result['recorded_digest']}")
+    print(f"- current:  {result['current_digest']}")
+    counts = result["counts"]
+    print(f"- changed files: +{counts['added']} -{counts['removed']} ~{counts['modified']}")
+    for name in result["added"]:
+        print(f"  - added: {name}")
+    for name in result["modified"]:
+        print(f"  - modified: {name}")
+    for name in result["removed"]:
+        print(f"  - removed: {name}")
+    if result.get("recorded_version") != result.get("current_version"):
+        print(f"- version: {result['recorded_version']} -> {result['current_version']}")
+    print(f"- note: {result['notes']}")
+
+
+def add_state_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--state-dir",
+                        help="Directory for trust-pins.json (default: ~/.local/share/skill-atlas).")
+    parser.add_argument("--format", choices=("markdown", "json"), default="markdown")
+
+
+def add_pin_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--path", required=True, help="Skill directory to pin.")
+    parser.add_argument("--id", help="Pin id (default: directory name).")
+    parser.add_argument("--uri", help="Optional source URI recorded with the pin.")
+    parser.add_argument("--version", help="Optional version (default: skill.json version).")
+    add_state_arguments(parser)
+
+
+def add_verify_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--id")
+    parser.add_argument("--path")
+    add_state_arguments(parser)
+
+
+def add_list_arguments(parser: argparse.ArgumentParser) -> None:
+    add_state_arguments(parser)
