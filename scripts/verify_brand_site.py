@@ -3,9 +3,12 @@
 import argparse
 import functools
 import http.server
+import io
+import re
 import threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
+from PIL import Image, ImageChops
 
 ROOT = Path(__file__).resolve().parents[1] / "site"
 PAGES = ("", "zh-CN/", "ru/", "brand/", "zh-CN/brand/", "ru/brand/")
@@ -14,6 +17,16 @@ SIZES = ((390, 844), (768, 1024), (1280, 900))
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *_):
         pass
+
+def rendered_mark(image):
+    # ViewBox-only SVGs need not report a nonzero naturalWidth in every engine.
+    # Decode and inspect actual pixels so blank or broken images still fail.
+    image.evaluate("(el) => el.decode()")
+    expect(image).to_be_visible()
+    shot = Image.open(io.BytesIO(image.screenshot(animations="allow"))).convert("RGB")
+    light = sum(1 for r, g, b in shot.getdata() if min(r, g, b) >= 190)
+    assert light > shot.width * shot.height * 0.012, ("SVG foreground missing", shot.size, light)
+    return shot
 
 def main():
     parser = argparse.ArgumentParser()
@@ -39,7 +52,7 @@ def main():
                     image = panel.locator("img")
                     expect(button).to_be_visible()
                     expect(button).to_have_attribute("aria-pressed", "false")
-                    assert image.evaluate("(el) => el.complete && el.naturalWidth > 0"), path
+                    rendered_mark(image)
                     still = image.get_attribute("src")
                     assert "evolution-animated.svg" not in still
                     assert panel.evaluate("(el) => el.getBoundingClientRect().right <= innerWidth + 1"), (path, width)
@@ -56,8 +69,8 @@ def main():
                     expect(button).to_be_focused()
                     button.press("Enter")
                     expect(button).to_have_attribute("aria-pressed", "true")
-                    expect(image).to_have_attribute("src", __import__("re").compile(r"evolution-animated\.svg\?play="))
-                    page.wait_for_function("(el) => el.complete && el.naturalWidth > 0", arg=image.element_handle())
+                    expect(image).to_have_attribute("src", re.compile(r"evolution-animated\.svg\?play="))
+                    rendered_mark(image)
                     button.press("Enter")
                     expect(button).to_have_attribute("aria-pressed", "false")
                     expect(image).to_have_attribute("src", still)
@@ -80,6 +93,11 @@ def main():
             button = page.locator("[data-brand-preview] button")
             button.click()
             expect(button).to_have_attribute("aria-pressed", "true")
+            motion_image = page.locator("[data-brand-preview] img")
+            first = rendered_mark(motion_image)
+            page.wait_for_timeout(2200)
+            second = rendered_mark(motion_image)
+            assert ImageChops.difference(first, second).getbbox() is not None, "Animation did not change rendered pixels"
             expect(button).to_have_attribute("aria-pressed", "false", timeout=20000)
             expect(page.locator("[data-brand-preview] img")).to_have_attribute("src", "../assets/brand/atlas.svg")
             page.close()
