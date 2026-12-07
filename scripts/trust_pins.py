@@ -21,6 +21,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import security_review_skills
+
 SCHEMA_VERSION = 1
 ALGORITHM = "sha256-tree-v1"
 PIN_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
@@ -123,6 +125,59 @@ def tree_snapshot(root: Path, excludes: tuple[str, ...] = DEFAULT_EXCLUDES) -> d
     }
 
 
+MAX_REVIEW_FINDINGS = 200
+
+
+def _review_item(root: Path, finding: Any) -> dict[str, Any] | None:
+    try:
+        relative = Path(finding.file).resolve().relative_to(root).as_posix()
+    except (OSError, ValueError):
+        return None
+    return {"rule": finding.rule_id, "path": relative, "line": finding.line,
+            "severity": finding.severity, "confidence": finding.confidence}
+
+
+def review_summary(root: Path, excludes: tuple[str, ...] = DEFAULT_EXCLUDES) -> dict[str, Any]:
+    """Run the static scanner and keep a path/rule summary, never source text."""
+    findings = security_review_skills.review_target(root)
+    kept: list[tuple[dict[str, Any], Any]] = []
+    for finding in findings:
+        item = _review_item(root, finding)
+        if item is None or _excluded(Path(item["path"]), excludes):
+            continue
+        kept.append((item, finding))
+    items = sorted((item for item, _ in kept),
+                   key=lambda entry: (entry["path"], entry["line"], entry["rule"]))
+    return {
+        "verdict": security_review_skills.verdict([finding for _, finding in kept]),
+        "count": len(items),
+        "findings": items[:MAX_REVIEW_FINDINGS],
+        "truncated": len(items) > MAX_REVIEW_FINDINGS,
+    }
+
+
+def _finding_key(item: dict[str, Any]) -> tuple[str, str, int]:
+    return (item.get("rule", ""), item.get("path", ""), int(item.get("line", 0)))
+
+
+def _review_diff(recorded: dict[str, Any], current: dict[str, Any]) -> dict[str, Any]:
+    before = {_finding_key(item) for item in recorded.get("findings") or []}
+    after = {_finding_key(item): item for item in current.get("findings") or []}
+    new_keys = sorted(set(after) - before)
+    resolved_keys = sorted(before - set(after))
+    unchanged = len(before & set(after))
+    return {
+        "status": "recorded",
+        "recorded_verdict": recorded.get("verdict"),
+        "current_verdict": current.get("verdict"),
+        "counts": {"new": len(new_keys), "resolved": len(resolved_keys), "unchanged": unchanged},
+        "new": [after[key] for key in new_keys[:20]],
+        "resolved": [{"rule": rule, "path": path, "line": line}
+                     for rule, path, line in resolved_keys[:20]],
+        "truncated": len(new_keys) > 20 or len(resolved_keys) > 20,
+    }
+
+
 def _detected_version(root: Path) -> str | None:
     manifest = root / "skill.json"
     if not manifest.is_file():
@@ -153,6 +208,7 @@ def pin(args: argparse.Namespace) -> dict[str, Any]:
         "version": getattr(args, "version", None) or _detected_version(root),
         "pinned_at": _now(),
         "excludes": list(DEFAULT_EXCLUDES),
+        "review": review_summary(root, DEFAULT_EXCLUDES),
         **snapshot,
     }
     data["pins"][identifier] = entry
@@ -165,6 +221,8 @@ def pin(args: argparse.Namespace) -> dict[str, Any]:
         "file_count": entry["file_count"],
         "bytes": entry["bytes"],
         "version": entry["version"],
+        "review_verdict": entry["review"]["verdict"],
+        "review_findings": entry["review"]["count"],
         "replaced_path": previous.get("path") if previous and previous.get("path") != str(root) else None,
         "notes": "Local pin only; the skill was not executed and no network call was made",
     }
@@ -215,9 +273,13 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
         or pinned_files[name].get("kind") != current_files[name].get("kind")
     )
     same = entry.get("digest") == current["digest"]
+    review = {"status": "unrecorded", "reason": "This pin predates the review summary"}
+    if isinstance(entry.get("review"), dict):
+        review = _review_diff(entry["review"], review_summary(root, tuple(entry.get("excludes") or DEFAULT_EXCLUDES)))
     return {
         **base,
         "status": "intact" if same else "changed",
+        "review": review,
         "current_digest": current["digest"],
         "current_version": _detected_version(root),
         "counts": {"added": len(added), "removed": len(removed), "modified": len(modified)},
@@ -231,8 +293,9 @@ def list_pins(args: argparse.Namespace) -> dict[str, Any]:
     target = _state_file(getattr(args, "state_dir", None))
     data = _load(target)
     entries = [
-        {key: entry.get(key) for key in
-         ("id", "path", "uri", "version", "digest", "file_count", "bytes", "pinned_at")}
+        {**{key: entry.get(key) for key in
+            ("id", "path", "uri", "version", "digest", "file_count", "bytes", "pinned_at")},
+         "verdict": (entry.get("review") or {}).get("verdict")}
         for _, entry in sorted(data["pins"].items())
     ]
     return {"status": "ok", "pin_file": str(target), "count": len(entries), "pins": entries,
@@ -246,7 +309,7 @@ def emit_markdown(action: str, result: dict[str, Any]) -> None:
         print(f"- pins: {result['count']}")
         for item in result["pins"]:
             print(f"- {item['id']}: {item['digest'][:19]}… files={item['file_count']} "
-                  f"version={item['version'] or 'unknown'}")
+                  f"version={item['version'] or 'unknown'} review={item.get('verdict') or 'none'}")
             print(f"  - path: {item['path']}")
         print(f"- note: {result['notes']}")
         return
@@ -256,6 +319,7 @@ def emit_markdown(action: str, result: dict[str, Any]) -> None:
         print(f"- digest: {result['digest']}")
         print(f"- files: {result['file_count']} ({result['bytes']} bytes)")
         print(f"- version: {result['version'] or 'unknown'}")
+        print(f"- review: {result['review_verdict']} ({result['review_findings']} findings)")
         if result.get("replaced_path"):
             print(f"- replaced path: {result['replaced_path']}")
         print(f"- pin file: `{result['pin_file']}`")
@@ -277,6 +341,17 @@ def emit_markdown(action: str, result: dict[str, Any]) -> None:
         print(f"  - modified: {name}")
     for name in result["removed"]:
         print(f"  - removed: {name}")
+    review = result.get("review") or {}
+    if review.get("status") == "recorded":
+        counts = review["counts"]
+        print(f"- review: {review['recorded_verdict']} -> {review['current_verdict']} "
+              f"(+{counts['new']} new, -{counts['resolved']} resolved)")
+        for item in review["new"]:
+            print(f"  - new: {item['rule']} {item['path']}:{item['line']} ({item['severity']})")
+        for item in review["resolved"]:
+            print(f"  - resolved: {item['rule']} {item['path']}:{item['line']}")
+    else:
+        print(f"- review: {review.get('status')} ({review.get('reason')})")
     if result.get("recorded_version") != result.get("current_version"):
         print(f"- version: {result['recorded_version']} -> {result['current_version']}")
     print(f"- note: {result['notes']}")

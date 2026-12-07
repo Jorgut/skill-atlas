@@ -12,6 +12,8 @@ It **is**:
   optional source URI and an optional version;
 - a read-only verification that recomputes the digest and names added, removed
   and modified files;
+- a static review summary recorded with the pin, so verification can report which
+  security findings are new, resolved or unchanged;
 - offline: no network call, no execution, no credential access.
 
 It **is not**:
@@ -60,6 +62,15 @@ file `trust-pins.json`) and `--format markdown|json`.
       "file_count": 12,
       "bytes": 48213,
       "excludes": [".git", "node_modules", "__pycache__", ".venv", ".DS_Store"],
+      "review": {
+        "verdict": "review-needed",
+        "count": 1,
+        "findings": [
+          {"rule": "env-secret", "path": "SKILL.md", "line": 12,
+           "severity": "review-needed", "confidence": "medium"}
+        ],
+        "truncated": false
+      },
       "files": {
         "SKILL.md": {"kind": "file", "size": 4211, "sha256": "…"}
       }
@@ -81,6 +92,26 @@ without keeping a copy of the content. It contains paths, sizes and digests only
 
 A re-pin of the same id replaces the previous entry; `replaced_path` is reported
 when the path changed.
+
+## Differential review
+
+`pin` runs the local static scanner (`security_review_skills`) and stores the
+verdict plus one entry per finding: rule id, relative path, line, severity and
+confidence. It never stores the matched text.
+
+`verify` runs the same scan and compares finding keys `(rule, path, line)`:
+
+- **new** — a finding that was not in the pin; the entry includes rule, path, line
+  and severity;
+- **resolved** — a finding that is gone;
+- **unchanged** — present before and now.
+
+A moved line counts as one resolved and one new finding, because the key includes
+the line number. Pins created before this feature report `review: unrecorded`
+instead of pretending the scan was compared.
+
+The scanner is a static gate, not proof of safety. A clean differential means
+"no new findings from the current rules", not "the change is safe".
 
 ## Verification statuses
 
