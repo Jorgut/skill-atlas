@@ -23,3 +23,7 @@ Graphite #17191C; off-white #F1F0EB; Atlas Blue #5686F5. Preserve the seven-modu
 ## Verification and limitations
 
 Local Chromium tests passed at 390×844 and 1280×900 for the independent HTML player; SVG SMIL key-time visibility and reduced-motion fallback passed. Five approved geometry endpoint raster comparisons passed. The SVG may render statically in GitHub's image pipeline. Browser testing of the hosted site, Safari/Firefox/native Lottie runtimes, and official trademark clearance are not complete. This repository change includes the sampled SVG and three state SVGs. GIF, APNG, MP4, WebM and the export source remain in the downloadable production package; binary files are not included in this commit. No product runtime changes.
+
+## Copyright and attribution
+
+Copyright © 2026 Altankhuu JORGUTYN (see the repository [LICENSE](../../../../LICENSE)). Credit Skill Atlas when referencing the motion identity. See the [brand guidelines](../README.md). This notice does not change existing licensing rights.

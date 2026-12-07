@@ -630,3 +630,9 @@ The next iteration is scoped in [Evidence-Driven Agent Workflows](docs/roadmap-e
 ## Status
 
 Skill Atlas is currently `0.22.0-beta`. Interfaces and platform adapters may change before the stable release.
+
+## Copyright and license
+
+Copyright © 2026 Altankhuu JORGUTYN.
+
+Skill Atlas is distributed under the [MIT License](LICENSE). For the project's visual identity and correct brand attribution, see the [brand guidelines](docs/assets/brand/README.md). Brand references do not imply endorsement or affiliation.
