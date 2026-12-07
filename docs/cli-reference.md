@@ -199,8 +199,11 @@ python3 <skill-root>/scripts/skill_atlas.py trust verify --path ~/.agents/skills
 bytes, excludes, files}` to `trust-pins.json` under `--state-dir` (default
 `~/.local/share/skill-atlas`). `verify` returns `intact`, `changed` or
 `missing-path`, with added/removed/modified counts and up to 20 paths per class.
-It never executes the skill, never blocks loading, and makes no network call.
-There is no signature or publisher verification.
+`pin` also stores a static review summary (verdict and finding keys only, never
+source text), and `verify` reports new, resolved and unchanged findings, so a
+change can be reviewed as a delta rather than from scratch. It never executes the
+skill, never blocks loading, and makes no network call. There is no signature or
+publisher verification.
 
 ## Checkpoints, handoff, and Git sync status
 
