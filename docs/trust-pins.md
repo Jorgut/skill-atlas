@@ -165,3 +165,11 @@ Verification never blocks anything and always exits 0 when the comparison ran.
   content is never copied, only digests.
 - **Not a diff of two versions.** The file map reports change against one pin;
   reviewing an old and a new version side by side is a later slice.
+
+## Research: identity and runtime
+
+A digest proves content identity, not publisher identity and not safety. The
+reasoning, the threat model, the options (Git signatures, Sigstore, TUF) and the
+runtime boundary are recorded in
+[Publisher identity and runtime trust](trust-research.md). That note is research;
+no signature or runtime enforcement is implemented.

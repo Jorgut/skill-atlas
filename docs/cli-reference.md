@@ -206,7 +206,7 @@ marks a pin revoked; `trust approve --id` re-reads the directory and restores
 approval. `verify` derives an `approval` view (`trusted`, `review-required` or
 `revoked`) without writing state. It never executes the
 skill, never blocks loading, and makes no network call. There is no signature or
-publisher verification.
+publisher verification; see [Publisher identity and runtime trust](trust-research.md) for the boundary.
 
 ## Checkpoints, handoff, and Git sync status
 
