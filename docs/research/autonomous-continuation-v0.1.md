@@ -41,4 +41,4 @@ Run the advisory CLI against an explicit experimental snapshot:
 python3 scripts/continuation_preflight.py --project . --agent Codex --snapshot /path/to/snapshot.json
 ````
 
-No installation or hook registration is performed. The adapter tests use mocked checkpoint/lease calls; the existing full regression suite separately exercises the underlying local APIs. A direct end-to-end test using a disposable Git repository remains required before describing the integration as runtime-verified. Never interpret candidate-only as permission to dispatch. These changes advance gate 2 but do not satisfy it.
+No installation or hook registration is performed. The adapter tests use mocked checkpoint/lease calls; the existing full regression suite separately exercises the underlying local APIs. Two additional integration tests use disposable Git repositories to exercise real leases and checkpoint freshness; check CI for the latest commit before claiming they passed. These are not native Agent-host tests. Never interpret candidate-only as permission to dispatch. These changes advance gate 2 but do not satisfy it.
