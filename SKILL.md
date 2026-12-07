@@ -587,6 +587,14 @@ disposable repository before claiming live platform support. Its documented
 hooks, `kimi -p`, and ACP do not establish automatic rate-limit failover.
 
 
+## Skill trust pins
+
+Before relying on a downloaded or reviewed Skill, `trust pin --path DIR` records
+a local tree digest, version and optional source URI; `trust verify` recomputes
+it and reports added, removed and modified files. It never executes the Skill,
+never blocks loading, and does not verify signatures or publisher identity. Read
+[docs/trust-pins.md](docs/trust-pins.md).
+
 ## Model-Aware Handoff recommendation
 
 For requests to select a model or Agent before passing an existing task,
