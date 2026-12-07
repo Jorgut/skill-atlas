@@ -125,3 +125,7 @@ footer .wrap { display: flex; justify-content: space-between; gap: 18px; flex-wr
 footer a { color: var(--muted); }
 @media (max-width: 860px) { header.site nav { display: none; } .hero { padding: 38px 26px; min-height: 560px; } .hero-top { left: 20px; right: 20px; } h1 { font-size: clamp(2.5rem, 10vw, 4rem); } }
 @media (max-width: 560px) { .wrap { width: min(100% - 28px, var(--width)); } .hero { width: 100%; min-width: 0; } .hero-top { display: none; } .install { max-width: 100%; } header.site .wrap { min-height: 60px; } .lang { margin-left: auto; } .hero { border-radius: 18px; } .actions .button { width: 100%; justify-content: center; } .links a { flex-direction: column; gap: 4px; } .links a span { text-align: left; } }
+
+/* Copyright and license attribution */
+footer .copyright-notice { gap: 8px 18px; overflow-wrap: anywhere; }
+footer .wrap + .copyright-notice { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
