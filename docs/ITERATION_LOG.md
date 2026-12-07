@@ -1,7 +1,7 @@
 # Iteration log
 
 Last updated: 2026-12-07
-Current release: **0.21.0-beta** (prepared on `e8f69ee`)
+Current release: **0.22.0-beta**
 Source checkout: `/Users/aj/Jorgut-skills/skill-atlas`
 Deployment copy: `~/.cc-switch/skills/skill-atlas`
 
@@ -32,6 +32,10 @@ open.
 | 0.20.1 | #61 | Visual identity V1, localized brand portal, browser acceptance | Brand was still a draft |
 | 0.20.1 | #64 | Cross-worktree `resume` | State is per worktree, so a receiver found nothing |
 | 0.21.0 | #52, #58, #64, #65 | Checkpoint schema v2, test evidence binding, cross-worktree resume, log refresh | Version label finally matches the schema change |
+| 0.22.0 | #71 | `trust pin/list/verify`: digest pins with a file map | Content identity can be rechecked without keeping content |
+| 0.22.0 | #73 | Differential security review for pinned skills | A change is reviewed as a finding delta, not from scratch |
+| 0.22.0 | #74 | Approval state, revoke and re-approve | A digest change needed somewhere to record "no longer trusted" |
+| 0.22.0 | #75 | Publisher identity and runtime boundary research | A digest proves content, not who published it or whether it is safe |
 
 
 ## Version note (2026-12-07)
@@ -39,8 +43,9 @@ open.
 Several merged slices did not bump `skill.json`: the checkpoint schema v2
 (#52), the test-evidence binding (#58), the cross-worktree resume (#64), the
 relay test (#60) and the visual identity (#61) all landed while the label stayed
-at `0.20.1-beta`. `0.21.0-beta` is the release that makes the label honest; it
-ships no new behavior beyond that.
+at `0.20.1-beta`. `0.21.0-beta` made the label honest. `0.22.0-beta` adds the first trust
+commands (pin, differential review, approval/revocation) and the research note for
+signatures and the runtime boundary.
 
 Open work: EBH-07 (structured evidence diff), the TRUST series, and the real
 Codex → OpenCode → Codex verification tracked by Issue #3.
