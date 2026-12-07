@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import subprocess
+from contextlib import redirect_stdout
+from io import StringIO
 import sys
 import tempfile
 import unittest
@@ -133,6 +135,17 @@ class TestEvidenceTests(unittest.TestCase):
         with self.assertRaises(agent_handoff.HandoffError):
             self.checkpoint("naive", test_command="pytest", test_result="passed",
                             test_executed_at="2026-12-06T10:00:00")
+
+    def test_stale_line_reports_removed_paths(self):
+        (self.project / "scratch.txt").write_text("x\n")
+        self.checkpoint("removed", test_command="pytest", test_result="passed", test_exit_code=0)
+        (self.project / "scratch.txt").unlink()
+        result = self.resume("removed")
+        self.assertEqual(result["test_evidence"]["status"], "stale")
+        output = StringIO()
+        with redirect_stdout(output):
+            agent_handoff.emit_markdown(result)
+        self.assertIn("untracked +0 -1 ~0", output.getvalue())
 
     def test_no_test_result_keeps_old_shape(self):
         tests = self.checkpoint("none")["checkpoint"]["tests"]
