@@ -30,3 +30,15 @@ Run identical disposable repositories and fixed task fixtures in four conditions
 5. Independent review, then consider release. No main merge, global configuration or deployment in this research scope.
 
 Current scope: gate 1 prototype only; gates 2–5 pending. Existing CI suite is required but passing CI is not proof of native behavior.
+
+## V0.2-A: local evidence preflight
+
+The advisory preflight now calls the existing checkpoint inspector and lease status reader. It never writes a lease, modifies checkpoint state, grants dispatch authority or treats a matching agent name as authentication. It rejects stale/missing checkpoints, mismatched receiver worktrees, unbound evidence and non-passing test records as review findings. Even a snapshot-bound passing record remains agent-reported and requires independent verification. A candidate action of complete is not a completion attestation. The adapter always returns dispatch_authorized=false. A trusted goal/authorization store, independent evidence ingestion, atomic lease acquisition and host-native cancellation/stop controls are still absent.
+
+Run the advisory CLI against an explicit experimental snapshot:
+
+```sh
+python3 scripts/continuation_preflight.py --project . --agent Codex --snapshot /path/to/snapshot.json
+````
+
+No installation or hook registration is performed. The adapter tests use mocked checkpoint/lease calls; the existing full regression suite separately exercises the underlying local APIs. A direct end-to-end test using a disposable Git repository remains required before describing the integration as runtime-verified. Never interpret candidate-only as permission to dispatch. These changes advance gate 2 but do not satisfy it.
