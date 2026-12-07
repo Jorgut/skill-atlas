@@ -610,3 +610,9 @@ python3 -m unittest discover -s tests -v
 ## 状态
 
 Skill Atlas 当前为 `0.22.0-beta`。在稳定版发布前，接口和平台适配器可能发生变化。
+
+## 版权与许可证
+
+Copyright © 2026 Altankhuu JORGUTYN.
+
+Skill Atlas 采用 [MIT 开源许可证](LICENSE)。项目视觉识别与品牌署名参见[品牌使用规范](docs/assets/brand/README.md)。引用品牌不代表获得项目认可或与项目存在隶属关系。
