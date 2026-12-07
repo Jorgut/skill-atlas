@@ -1,5 +1,9 @@
 # Skill Atlas
 
+<p align="center"><img src="docs/assets/brand/primary-dark.svg" width="112" height="112" alt="Skill Atlas logo"></p>
+
+[Три состояния фирменного знака и 12-секундная анимация Evolution](docs/assets/brand/motion/README.md)
+
 [English](README.md) · [简体中文](README.zh-CN.md) · **Русский**
 
 <p align="center"><img src="docs/assets/atlas-city.ru.webp" width="100%" alt="Skill Atlas — локальный атлас среды агентов с 3D-картой города"></p>
