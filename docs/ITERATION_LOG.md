@@ -1,7 +1,7 @@
 # Iteration log
 
-Last updated: 2026-11-29
-Current release: **0.16.5-beta** (`main = 7004978`)
+Last updated: 2026-12-07
+Current release: **0.20.1-beta** (`main = 229b7bf`)
 Source checkout: `/Users/aj/Jorgut-skills/skill-atlas`
 Deployment copy: `~/.cc-switch/skills/skill-atlas`
 
@@ -22,6 +22,27 @@ open.
 | 0.16.3 | #42 | Clickable/legible floating badge | Non-activating HUD panel was washed out and unclickable |
 | 0.16.4 | #43 | `Later` dismiss + no-upstream hint | Alert had only OK |
 | 0.16.5 | #44 | Normal closable summary window | NSAlert did not dismiss reliably on this machine |
+| 0.17.0 | #53 | User-defined Agent catalogs | A fixed tool list could not cover private or new agents |
+| 0.18.0 | #54 | Portable handoff export and read-only agent routing advice | A handoff has to stay readable outside the CLI |
+| 0.19.0 | #55 | Advisory task leases | Two agents could unknowingly start the same task |
+| 0.20.0 | #56 | Manual web-agent handoff bundle | Web-only agents cannot read a local working tree |
+| 0.20.1 | #57, #59 | Lease status reporting; exports excluded from checkpoint state | Generated exports polluted the next snapshot |
+| 0.20.1 | #58 | Test evidence bound to a snapshot; valid / stale / unbound / not-run states | A "passed" claim outlived the code it described |
+| 0.20.1 | #60 | Automated cross-agent relay workflow test | The relay path had no end-to-end test |
+| 0.20.1 | #61 | Visual identity V1, localized brand portal, browser acceptance | Brand was still a draft |
+| 0.20.1 | #64 | Cross-worktree `resume` | State is per worktree, so a receiver found nothing |
+
+
+## Version note (2026-12-07)
+
+Several merged slices did not bump `skill.json`: the checkpoint schema v2
+(#52), the test-evidence binding (#58), the relay test (#60), the visual identity
+(#61) and cross-worktree resume (#64) all landed while the label stayed at
+`0.20.1-beta`. The next release should bump the version and say so in the release
+notes; the schema change is the strongest reason to move to `0.21.0-beta`.
+
+Open work: EBH-07 (structured evidence diff), the TRUST series, and the real
+Codex → OpenCode → Codex verification tracked by Issue #3.
 
 ## Runtime decision (2026-11-29)
 
