@@ -7,6 +7,7 @@ on:
       - 'docs/product-ux-v0.2.md'
       - 'docs/product-ux-v0.3.md'
       - 'docs/product-ux-v0.4.md'
+      - 'docs/product-direction-review.md'
       - '.github/workflows/product-ux.yml'
   workflow_dispatch:
 permissions:
@@ -28,3 +29,5 @@ jobs:
       - run: python prototypes/product-ux/verify_environment_map.py
 
       - run: python prototypes/product-ux/verify_project_workspace.py
+
+      - run: python prototypes/product-ux/verify_local_bridge.py
