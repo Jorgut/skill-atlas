@@ -221,6 +221,16 @@ Since checkpoint schema version 2, the record also carries a `snapshot` block:
 - `coverage` — included and excluded classes (ignored files, submodule contents, `.agent-state`,
   oversized untracked files, timestamps), the untracked hash limit, and any path that was not hashed.
 
+### Cross-worktree resume
+
+`resume` checks the current worktree first, then every linked worktree of the
+same repository. A record found elsewhere is verified against its **origin**
+worktree and reported with `resolved_from`; the receiver block carries the
+current branch, commit, snapshot id and a relation (`identical`, `same-commit`,
+`same-branch-different-commit`, `different-branch`). With no record, the result
+lists `searched_worktrees`. Other repositories are never scanned, and a local
+record always wins.
+
 `resume` accepts schema 1 and 2. For schema 2 it recomputes the snapshot, compares ids, reports
 per-class added/removed/modified paths in `snapshot_diff`, and appends `snapshot` to `changed_fields`
 when the id differs. Schema 1 records keep the previous five-field comparison and never produce a

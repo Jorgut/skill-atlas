@@ -146,9 +146,10 @@ class SnapshotTests(unittest.TestCase):
         snapshot = result["checkpoint"]["snapshot"]
         self.assertTrue(snapshot["linked_worktree"])
         self.assertEqual(snapshot["git_common_dir"], str((self.project / ".git").resolve()))
-        # Cross-worktree lookup is EBH-05 and is not part of this change.
+        # EBH-05: a sibling worktree resolves the record and verifies the origin.
         sibling = agent_handoff.inspect_checkpoint(options(self.project, "linked"))
-        self.assertEqual(sibling["status"], "no-checkpoint")
+        self.assertEqual(sibling["status"], "checkpoint-consistent")
+        self.assertEqual(sibling["resolved_from"], str(linked.resolve()))
 
 
 if __name__ == "__main__":

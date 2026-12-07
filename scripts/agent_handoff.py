@@ -1259,11 +1259,37 @@ def write_checkpoint(args: argparse.Namespace) -> dict[str, Any]:
     return result
 
 
+def resolve_checkpoint(root: Path, task: str) -> tuple[Path, Path | None]:
+    """Locate a task record locally or in a sibling worktree of the same repository."""
+    local = state_path(root, task)
+    if local.is_file():
+        return local, root
+    for sibling in worktree_paths(root):
+        if sibling == root:
+            continue
+        candidate = state_path(sibling, task)
+        if candidate.is_file():
+            return candidate, sibling
+    return local, None
+
+
+def _receiver_relation(record: dict[str, Any], receiver: dict[str, Any]) -> str:
+    if record.get("snapshot_id") and record.get("snapshot_id") == receiver.get("snapshot_id"):
+        return "identical"
+    if record.get("commit") and record.get("commit") == receiver.get("commit"):
+        return "same-commit"
+    if record.get("branch") and record.get("branch") == receiver.get("branch"):
+        return "same-branch-different-commit"
+    return "different-branch"
+
+
 def inspect_checkpoint(args: argparse.Namespace) -> dict[str, Any]:
     root = repo_root(args.project)
-    target = state_path(root, args.task)
-    if not target.is_file():
-        return {"status": "no-checkpoint", "state_file": str(target),
+    requested = state_path(root, args.task)
+    target, source = resolve_checkpoint(root, args.task)
+    if source is None:
+        return {"status": "no-checkpoint", "state_file": str(requested),
+                "searched_worktrees": [str(item) for item in worktree_paths(root)],
                 "next_action": "Inspect repository and current issue before editing"}
     try:
         checkpoint = json.loads(target.read_text(encoding="utf-8"))
@@ -1273,7 +1299,7 @@ def inspect_checkpoint(args: argparse.Namespace) -> dict[str, Any]:
     if version not in (1, 2) or checkpoint.get("task") != args.task:
         raise HandoffError("Checkpoint schema or task does not match")
     exports = tuple(checkpoint.get("exports") or ())
-    current = fingerprint(root, exports)
+    current = fingerprint(source, exports)
     current["sync"] = sync_status(root)
     previous = checkpoint.get("git") or {}
     changed = [field for field in ("branch", "commit", "working_tree_changes", "working_tree_digest", "content_digest")
@@ -1283,9 +1309,20 @@ def inspect_checkpoint(args: argparse.Namespace) -> dict[str, Any]:
               "checkpoint": checkpoint, "current_git": current,
               "warnings": current["sync"]["warnings"],
               "notes": "Read-only inspection. Recheck files, issue and tests; no agent execution started"}
+    if source != root:
+        result["resolved_from"] = str(source)
+        receiver_snapshot = snapshot_state(root)
+        record_snapshot = checkpoint.get("snapshot") or {}
+        result["receiver"] = {
+            "worktree": str(root),
+            "branch": receiver_snapshot["branch"],
+            "commit": receiver_snapshot["commit"],
+            "snapshot_id": receiver_snapshot["snapshot_id"],
+            "relation": _receiver_relation(record_snapshot, receiver_snapshot),
+        }
     evidence = test_evidence_status(checkpoint.get("tests"), None)
     if version == 2 and isinstance(checkpoint.get("snapshot"), dict):
-        snapshot = snapshot_state(root, exports)
+        snapshot = snapshot_state(source, exports)
         diff = snapshot_diff(checkpoint["snapshot"], snapshot)
         result["snapshot"] = snapshot
         result["snapshot_diff"] = diff
@@ -1307,6 +1344,11 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
 def emit_markdown(result: dict[str, Any]) -> None:
     print(f"# Agent handoff: {result['status']}")
     print(f"- state: \x60{result['state_file']}\x60")
+    if result.get("resolved_from"):
+        print(f"- record: resolved from worktree {result['resolved_from']}")
+    receiver = result.get("receiver")
+    if receiver:
+        print(f"- receiver: {receiver['branch']} ({receiver['relation']})")
     checkpoint = result.get("checkpoint")
     if checkpoint:
         print(f"- task: {checkpoint['task']}")

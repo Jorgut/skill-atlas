@@ -115,6 +115,13 @@ still read with the previous five-field comparison. Test evidence is bound to th
 snapshot id: when the workspace changes afterwards, resume reports the evidence
 as `stale` and lists the changed classes, while changes to ignored build output
 do not invalidate it.
+
+`resume` also looks for the task record in sibling worktrees of the same
+repository. When it finds one, it verifies the **origin** worktree's current
+state, reports `resolved_from`, and describes the receiver's branch, commit and
+relation (`identical`, `same-commit`, `same-branch-different-commit`,
+`different-branch`). It never searches another repository, and a local record
+always takes precedence over a sibling.
 The CLI does not start other agents, execute tests, write Git commits,
 or transfer local files between machines. Actual automatic triggers
 remain platform-specific.
