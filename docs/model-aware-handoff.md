@@ -41,6 +41,28 @@ claim handoff readiness.
 The example file contains deliberately fictitious IDs. It is a schema example,
 not an active model ranking or a claim about provider subscriptions.
 
+## Observed outcomes
+
+When the project has an outcome store (`.agent-state/outcomes.json`, written by
+`outcome record`), the adviser consults it before falling back to the declared
+`task_evaluations` in the profile registry.
+
+- Only outcomes with the **same task type**, the **same agent and model**, and at
+  least one evidence reference count toward the observed rate.
+- The existing gate is unchanged: at least **5** decided, evidence-backed
+  outcomes and the latest within **90 days**. Below that, the adviser ignores the
+  observed data and says why.
+- An observed rate replaces the declared `measured_quality` score; it never fills
+  a missing cost or safety score.
+- The result records `outcomes_file`, a per-candidate `quality_source`
+  (`observed` / `declared`) and an `outcome_evidence` summary with samples,
+  evidence-backed count, rate, last date and reason.
+- `--outcomes PATH` reads a different store; `--no-outcomes` ignores the store.
+
+Even with observed evidence, the output is still a suggestion: the adviser does
+not start an agent, switch models, or check provider quotas. A provisional
+shortlist remains possible when intervals overlap or other evidence is missing.
+
 ## Decision sequence
 
 1. Determine the next task type (explicit override is best; text classifier

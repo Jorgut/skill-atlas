@@ -14,7 +14,9 @@ It **is**:
   creating a duplicate;
 - evidence-linked: a `passed` outcome requires a passing automated test **and** at
   least one evidence reference;
-- filterable by task type, skill, model, agent, result and time range.
+- filterable by task type, skill, model, agent, result and time range;
+- readable by `handoff advise` as observed quality, under the same 5-trial /
+  90-day gate and never as a replacement for cost or safety evidence.
 
 It **is not**:
 
