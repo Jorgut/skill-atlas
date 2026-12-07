@@ -257,6 +257,7 @@ Codex does not use the bundled Markdown slash-command adapter. In Codex, invoke 
 | `message` | Optional local handoff envelopes, receipts, acknowledgements, and a human approval gate | `message send --task issue-28 --from Codex --to "Claude Code" --summary "Review the camera diff"` |
 | `checkpoint` / `handoff` / `resume` | Save task-scoped Git evidence, record a handoff, and verify it read-only on receipt; optionally export portable Markdown | `checkpoint --project . --task issue-28 --agent Codex --summary "..." --next-action "..." --export HANDOFF.md`; add `--web-export DIR` for web-only agents |
 | `sync` | Read-only Git sync reminder: branch, upstream, ahead/behind, dirty, detached warnings; never fetches or pushes | `sync status --project .` |
+| `evidence diff` | Structured comparison of a saved record with the current workspace: changed fields, changed classes and test-evidence state | `evidence diff --project . --task issue-28` |
 | `handoff advise` | Read-only model-aware handoff recommendation from a reviewed local registry | `handoff advise --project . --task issue-10` |
 | `closeout` | Bundled read-only project inventory and Closeout evaluation validation | `closeout audit --project .` |
 | `create` | Select a documented Skill creation method without creating anything | `create plan "Create a skill from GitHub projects" --from github` |

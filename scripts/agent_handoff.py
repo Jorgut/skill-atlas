@@ -1341,6 +1341,126 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     return inspect_checkpoint(args) if args.command == "resume" else write_checkpoint(args)
 
 
+def _evidence_fields(record_git: dict[str, Any], current_git: dict[str, Any],
+                     record_snapshot: dict[str, Any] | None,
+                     current_snapshot: dict[str, Any] | None) -> list[dict[str, Any]]:
+    fields = []
+    for name in ("branch", "commit", "working_tree_changes", "working_tree_digest", "content_digest"):
+        recorded = record_git.get(name)
+        current = current_git.get(name)
+        fields.append({"field": name, "recorded": recorded, "current": current,
+                       "changed": recorded != current})
+    if record_snapshot is not None:
+        for name in ("head_tree", "snapshot_id"):
+            recorded = (record_snapshot or {}).get(name)
+            current = (current_snapshot or {}).get(name)
+            fields.append({"field": name, "recorded": recorded, "current": current,
+                           "changed": recorded != current})
+    return fields
+
+
+def _evidence_summary(fields: list[dict[str, Any]], diff: dict[str, Any] | None,
+                      evidence: dict[str, Any]) -> list[str]:
+    summary: list[str] = []
+    changed = [item["field"] for item in fields if item["changed"]]
+    if changed:
+        summary.append("Changed fields: " + ", ".join(changed))
+    for klass, detail in ((diff or {}).get("changes") or {}).items():
+        counts = detail.get("counts") or {}
+        if any(counts.values()):
+            summary.append(f"{klass}: +{counts.get('added', 0)} "
+                           f"-{counts.get('removed', 0)} ~{counts.get('modified', 0)}")
+    if evidence.get("status") == "stale":
+        summary.append("Test evidence is stale: " + str(evidence.get("reason")))
+    if not summary:
+        summary.append("No recorded evidence differs from the current workspace")
+    return summary
+
+
+def evidence_diff(project: str | Path, task: str) -> dict[str, Any]:
+    """Explain, field by field and class by class, how a record differs now."""
+    state = inspect_checkpoint(argparse.Namespace(project=str(project), task=task))
+    if state.get("status") == "no-checkpoint":
+        return {"status": "no-checkpoint", "task": task,
+                "state_file": state.get("state_file"),
+                "searched_worktrees": state.get("searched_worktrees", []),
+                "notes": "No record was found; nothing to compare"}
+    checkpoint = state["checkpoint"]
+    current_git = state["current_git"]
+    record_git = checkpoint.get("git") or {}
+    record_snapshot = checkpoint.get("snapshot") if isinstance(checkpoint.get("snapshot"), dict) else None
+    current_snapshot = state.get("snapshot") if isinstance(state.get("snapshot"), dict) else None
+    fields = _evidence_fields(record_git, current_git, record_snapshot, current_snapshot)
+    diff = state.get("snapshot_diff")
+    evidence = state.get("test_evidence") or {"status": "not-run"}
+    result = {
+        "status": "ok",
+        "task": task,
+        "state_file": state.get("state_file"),
+        "resolved_from": state.get("resolved_from"),
+        "schema_version": checkpoint.get("schema_version"),
+        "record": {
+            "recorded_at": checkpoint.get("recorded_at"),
+            "agent": checkpoint.get("agent"),
+            "branch": (record_snapshot or {}).get("branch", record_git.get("branch")),
+            "commit": (record_snapshot or {}).get("commit", record_git.get("commit")),
+            "worktree": (record_snapshot or {}).get("worktree"),
+            "snapshot_id": (record_snapshot or {}).get("snapshot_id"),
+        },
+        "current": {
+            "branch": (current_snapshot or {}).get("branch", current_git.get("branch")),
+            "commit": (current_snapshot or {}).get("commit", current_git.get("commit")),
+            "snapshot_id": (current_snapshot or {}).get("snapshot_id"),
+        },
+        "same_snapshot": diff.get("consistent") if diff else None,
+        "fields": fields,
+        "classes": (diff or {}).get("changes") or {},
+        "test_evidence": evidence,
+        "summary": _evidence_summary(fields, diff, evidence),
+        "notes": "Read-only comparison; no file, commit or state was changed",
+    }
+    if state.get("receiver"):
+        result["receiver"] = state["receiver"]
+    return result
+
+
+def emit_evidence_diff_markdown(result: dict[str, Any]) -> None:
+    print(f"# Evidence diff: {result['task']}")
+    if result["status"] == "no-checkpoint":
+        print("- status: no-checkpoint")
+        for path in result.get("searched_worktrees") or []:
+            print(f"- searched: {path}")
+        print(f"- note: {result['notes']}")
+        return
+    print(f"- status: {result['status']}")
+    print(f"- record: {result['record']['recorded_at']} by {result['record']['agent']}")
+    if result.get("resolved_from"):
+        print(f"- resolved from worktree: {result['resolved_from']}")
+    same = result.get("same_snapshot")
+    print(f"- snapshot: {'unchanged' if same else 'changed' if same is False else 'unavailable'}")
+    for item in result["fields"]:
+        if item["changed"]:
+            print(f"- {item['field']}: {item['recorded']} -> {item['current']}")
+    for klass, detail in result["classes"].items():
+        counts = detail.get("counts") or {}
+        if any(counts.values()):
+            print(f"- {klass}: +{counts['added']} -{counts['removed']} ~{counts['modified']}")
+            for path in detail.get("added") or []:
+                print(f"  - added: {path}")
+            for path in detail.get("modified") or []:
+                print(f"  - modified: {path}")
+            for path in detail.get("removed") or []:
+                print(f"  - removed: {path}")
+    evidence = result["test_evidence"]
+    line = f"- test evidence: {evidence['status']}"
+    if evidence.get("reason"):
+        line += f" ({evidence['reason']})"
+    print(line)
+    for line in result["summary"]:
+        print(f"- summary: {line}")
+    print(f"- note: {result['notes']}")
+
+
 def emit_markdown(result: dict[str, Any]) -> None:
     print(f"# Agent handoff: {result['status']}")
     print(f"- state: \x60{result['state_file']}\x60")
@@ -1424,6 +1544,12 @@ def add_notify_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--log", help="Append notification log (default: ~/.cache/skill-atlas/sync-notify.log).")
     parser.add_argument("--test-notification", action="store_true",
                         help="Send one test notification and exit; useful to verify delivery.")
+
+
+def add_diff_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--project", default=".")
+    parser.add_argument("--task", required=True)
+    parser.add_argument("--format", choices=("markdown", "json"), default="markdown")
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
