@@ -259,6 +259,7 @@ Codex does not use the bundled Markdown slash-command adapter. In Codex, invoke 
 | `sync` | Read-only Git sync reminder: branch, upstream, ahead/behind, dirty, detached warnings; never fetches or pushes | `sync status --project .` |
 | `evidence diff` | Structured comparison of a saved record with the current workspace: changed fields, changed classes and test-evidence state | `evidence diff --project . --task issue-28` |
 | `trust` | Pin a reviewed skill directory by digest and verify it later; report-only, no execution and no signature claims | `trust pin --path ~/.agents/skills/pdf` then `trust verify --id pdf` |
+| `outcome` | Record local, evidence-linked skill/model task outcomes and query them by task type, skill, model and result | `outcome record --task-id issue-28 --task-type code --skill-id pdf --agent Codex --model gpt-6.1-sol --automated-test passed --status passed --evidence-ref "tests/x.py:1"` |
 | `handoff advise` | Read-only model-aware handoff recommendation from a reviewed local registry | `handoff advise --project . --task issue-10` |
 | `closeout` | Bundled read-only project inventory and Closeout evaluation validation | `closeout audit --project .` |
 | `create` | Select a documented Skill creation method without creating anything | `create plan "Create a skill from GitHub projects" --from github` |

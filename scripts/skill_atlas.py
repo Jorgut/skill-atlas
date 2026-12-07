@@ -22,6 +22,7 @@ import sync_helper
 import start_guide
 import task_lease
 import trust_pins
+import outcomes
 import handoff_advisor
 import project_roots
 import feedback_loop
@@ -1051,6 +1052,43 @@ def handle_disk(args: argparse.Namespace) -> None:
         disk_scan.emit_markdown(result)
 
 
+def handle_outcome(args: argparse.Namespace) -> None:
+    try:
+        if args.action == "record":
+            result = outcomes.record(args)
+        elif args.action == "show":
+            result = outcomes.show(args)
+        elif args.action == "summary":
+            result = outcomes.summary(args)
+        else:
+            result = outcomes.list_outcomes(args)
+    except (outcomes.OutcomeError, agent_handoff.HandoffError) as exc:
+        print(f"Skill Atlas outcome refused: {exc}", file=sys.stderr)
+        raise SystemExit(2) from None
+    if args.format == "json":
+        json_print(result)
+    else:
+        outcomes.emit_markdown(args.action, result)
+
+
+def add_outcome_commands(subparsers: argparse._SubParsersAction) -> None:
+    outcome = subparsers.add_parser(
+        "outcome", help="Record and query local skill/model task outcomes.")
+    actions = outcome.add_subparsers(dest="action", required=True)
+    record = actions.add_parser("record", help="Record one outcome; duplicate submissions update it.")
+    outcomes.add_record_arguments(record)
+    record.set_defaults(handler=handle_outcome)
+    listing = actions.add_parser("list", help="List recorded outcomes with filters.")
+    outcomes.add_list_arguments(listing)
+    listing.set_defaults(handler=handle_outcome)
+    show = actions.add_parser("show", help="Show one outcome by id.")
+    outcomes.add_show_arguments(show)
+    show.set_defaults(handler=handle_outcome)
+    summary = actions.add_parser("summary", help="Count outcomes per task type, skill and model.")
+    outcomes.add_summary_arguments(summary)
+    summary.set_defaults(handler=handle_outcome)
+
+
 def handle_trust(args: argparse.Namespace) -> None:
     try:
         if args.action == "pin":
@@ -1331,6 +1369,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     add_agent_commands(subparsers)
     add_evidence_commands(subparsers)
     add_trust_commands(subparsers)
+    add_outcome_commands(subparsers)
     add_sync_commands(subparsers)
     add_agents_commands(subparsers)
     add_disk_commands(subparsers)

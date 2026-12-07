@@ -587,6 +587,14 @@ disposable repository before claiming live platform support. Its documented
 hooks, `kimi -p`, and ACP do not establish automatic rate-limit failover.
 
 
+## Skill and model outcomes
+
+To record what a skill and model actually produced on a task, use
+`outcome record` with a task type, skill, agent, model, test result and evidence
+references; `outcome list` and `outcome summary` query the local store. A `passed`
+outcome requires a passing test and evidence. The summary never blends task types
+into one success rate. Read [docs/outcomes.md](docs/outcomes.md).
+
 ## Skill trust pins
 
 Before relying on a downloaded or reviewed Skill, `trust pin --path DIR` records

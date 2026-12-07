@@ -183,6 +183,25 @@ suggested actions are name-based heuristics and plans, not cleanup. See
 [Disk Usage Audit](disk-scan.md) for known roots, categories, the JSON contract,
 the `apply` result, and limitations.
 
+## Skill and model outcomes
+
+`outcome` records what a skill and model produced on a task, with evidence
+references. See [Skill and model outcomes](outcomes.md) for the fields and rules.
+
+```bash
+python3 <skill-root>/scripts/skill_atlas.py outcome record --project . \
+  --task-id issue-28 --task-type code --skill-id pdf --agent Codex \
+  --model gpt-6.1-sol --automated-test passed --status passed --evidence-ref "tests/x.py:1"
+python3 <skill-root>/scripts/skill_atlas.py outcome list --project . --result passed
+python3 <skill-root>/scripts/skill_atlas.py outcome summary --project .
+```
+
+A `passed` outcome requires a passing automated test and at least one evidence
+reference; the store is `.agent-state/outcomes.json`. Duplicate submissions update
+the same `outcome_id`. The summary reports counts per task type, skill and model
+and never blends task types into a single success rate. Nothing is executed and no
+log or session is read.
+
 ## Skill trust pins
 
 `trust` records and re-checks a reviewed skill directory by digest. See
