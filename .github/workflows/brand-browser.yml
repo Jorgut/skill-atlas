@@ -1,0 +1,26 @@
+name: Brand website browser acceptance
+on:
+  pull_request:
+    paths:
+      - "site/**"
+      - "scripts/verify_brand_site.py"
+      - ".github/workflows/brand-browser.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install playwright==1.52.0
+      - run: python -m playwright install --with-deps ${{ matrix.browser }}
+      - run: python scripts/verify_brand_site.py --browser ${{ matrix.browser }}
