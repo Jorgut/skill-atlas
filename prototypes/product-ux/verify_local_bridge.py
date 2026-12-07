@@ -31,6 +31,10 @@ def main():
         git("add",".")
         git("-c","user.name=Fixture","-c","user.email=fixture@example.invalid","commit","-qm","fixture")
         (project/"dirty.txt").write_text("fixture")
+        # Preserve the actual browser cache location while isolating the CLI home.
+        env["PLAYWRIGHT_BROWSERS_PATH"] = os.environ.get(
+            "PLAYWRIGHT_BROWSERS_PATH", str(Path.home() / ".cache" / "ms-playwright")
+        )
         with patch.dict(os.environ,env,clear=True), Server(home,project) as server:
             thread=threading.Thread(target=server.serve_forever,daemon=True)
             thread.start()
