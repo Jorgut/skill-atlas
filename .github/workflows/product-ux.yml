@@ -1,0 +1,21 @@
+name: Product UX prototype
+on:
+  pull_request:
+    paths:
+      - 'prototypes/product-ux/**'
+      - 'docs/product-ux-v0.1.md'
+      - '.github/workflows/product-ux.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python prototypes/product-ux/verify.py
