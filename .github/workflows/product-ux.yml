@@ -5,6 +5,7 @@ on:
       - 'prototypes/product-ux/**'
       - 'docs/product-ux-v0.1.md'
       - 'docs/product-ux-v0.2.md'
+      - 'docs/product-ux-v0.3.md'
       - '.github/workflows/product-ux.yml'
   workflow_dispatch:
 permissions:
@@ -22,3 +23,5 @@ jobs:
       - run: python prototypes/product-ux/verify.py
 
       - run: python prototypes/product-ux/verify_skill_library.py
+
+      - run: python prototypes/product-ux/verify_environment_map.py
