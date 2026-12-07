@@ -183,6 +183,24 @@ suggested actions are name-based heuristics and plans, not cleanup. See
 [Disk Usage Audit](disk-scan.md) for known roots, categories, the JSON contract,
 the `apply` result, and limitations.
 
+## Handoff context budget
+
+`context` measures the record artifact and declares what a receiver consumed; it
+never reads agent sessions. See [Handoff context budget](handoff-context.md).
+
+```bash
+python3 <skill-root>/scripts/skill_atlas.py context budget --project . --task issue-28
+python3 <skill-root>/scripts/skill_atlas.py context record --project . --task issue-28 \
+  --agent OpenCode --source handoff --bytes 1500 --evidence locally-observed
+python3 <skill-root>/scripts/skill_atlas.py context report --project . --task issue-28
+```
+
+`budget` reports artifact bytes, an explicit `bytes/4` token estimate, history
+size, pointer count, referenced bytes and full rescan bytes. `record` stores a
+declared usage entry (`handoff`, `pointer-target`, `source-rescan`, `tool-output`)
+with an evidence label. `report` adds the rescan ratio, compensation reads and an
+evidence mix. Token counts are estimates, never provider measurements.
+
 ## Skill and model outcomes
 
 `outcome` records what a skill and model produced on a task, with evidence
