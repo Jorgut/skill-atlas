@@ -11,6 +11,8 @@ credentials or session data, or writes, links, or deletes anything. Its output
 is **discovery evidence**, not proof that any tool is installed correctly,
 configured for a project, or currently loading the files it points at.
 
+This page reports file evidence only. For the five capability levels (configured, loaded, handoff-verified) and the honest matrix, read [Agent compatibility](compatibility.md).
+
 ## What the scan does and does not prove
 
 The scan reports:
