@@ -24,15 +24,20 @@ filled in where a session was actually observed.
 
 | Tool | Scan | Loading | Handoff | Notes |
 |---|---|---|---|---|
-| Codex CLI `0.164.0` | `configured` | not measured | **verified** | Real relay: implemented, tested and recorded a handoff |
-| OpenCode `1.19.5` | `configured` | not measured | **verified** | Real relay: resumed, continued and handed back |
+| Codex CLI `0.164.0` | `configured` | not measured (quota at probe time) | **verified** | Real relay: implemented, tested and recorded a handoff |
+| OpenCode `1.19.5` | `configured` | **verified for `AGENTS.md`** (one run) | **verified** | Real relay: resumed, continued and handed back; probe answered the `AGENTS.md` token |
 | DeepSeek Harness | `configured` | observed in one session | not run | This audit session loaded the skill through the harness catalog |
-| Claude Code `2.1.268` | `detected` | not measured | not run | Installed, but no documented entry found by the scan |
+| Claude Code `2.1.268` | `detected` | not measured (OAuth expired) | not run | Installed, but no documented entry found by the scan |
 | WorkBuddy | `configured` | not measured | not run | Adapter paths documented; loading unverified |
 | Kimi Code CLI | `not-detected` | not measured | not run | Not installed on this machine |
 
 A `not-detected` result is machine-local. It says nothing about the tool on
 another machine.
+
+The OpenCode loading result comes from a single probe run; see
+[Automatic instruction loading probe](load-probe-2026-12-07.md). It is not yet
+repeated three times, and Codex and Claude Code have no loading result because
+the probe was blocked by quota and an expired session.
 
 ## What "handoff-verified" means here
 
@@ -52,8 +57,10 @@ the agent's skill root; the agents called the CLI directly.
 # File evidence: candidate/detected/configured per tool.
 python3 scripts/skill_atlas.py agents scan --format json
 
-# Loading: ask the tool itself, in a fresh session, which files it read.
-# Record the answer; a file existing is not loading evidence.
+# Loading: build the probe and run one tool in a fresh session.
+python3 examples/load-probe/build_probe.py --target /tmp/sa-load-probe
+# Record the token and any tool calls; a file existing is not loading evidence.
+# See docs/load-probe-2026-12-07.md for the tokens and classification.
 
 # Handoff: use a disposable repository and a real receiver.
 python3 examples/handoff-fixture/build_fixtures.py --target /tmp/sa-fixtures
