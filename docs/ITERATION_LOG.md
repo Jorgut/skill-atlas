@@ -1,7 +1,7 @@
 # Iteration log
 
 Last updated: 2026-12-07
-Current release: **0.20.1-beta** (`main = 229b7bf`)
+Current release: **0.21.0-beta** (prepared on `e8f69ee`)
 Source checkout: `/Users/aj/Jorgut-skills/skill-atlas`
 Deployment copy: `~/.cc-switch/skills/skill-atlas`
 
@@ -31,15 +31,16 @@ open.
 | 0.20.1 | #60 | Automated cross-agent relay workflow test | The relay path had no end-to-end test |
 | 0.20.1 | #61 | Visual identity V1, localized brand portal, browser acceptance | Brand was still a draft |
 | 0.20.1 | #64 | Cross-worktree `resume` | State is per worktree, so a receiver found nothing |
+| 0.21.0 | #52, #58, #64, #65 | Checkpoint schema v2, test evidence binding, cross-worktree resume, log refresh | Version label finally matches the schema change |
 
 
 ## Version note (2026-12-07)
 
 Several merged slices did not bump `skill.json`: the checkpoint schema v2
-(#52), the test-evidence binding (#58), the relay test (#60), the visual identity
-(#61) and cross-worktree resume (#64) all landed while the label stayed at
-`0.20.1-beta`. The next release should bump the version and say so in the release
-notes; the schema change is the strongest reason to move to `0.21.0-beta`.
+(#52), the test-evidence binding (#58), the cross-worktree resume (#64), the
+relay test (#60) and the visual identity (#61) all landed while the label stayed
+at `0.20.1-beta`. `0.21.0-beta` is the release that makes the label honest; it
+ships no new behavior beyond that.
 
 Open work: EBH-07 (structured evidence diff), the TRUST series, and the real
 Codex → OpenCode → Codex verification tracked by Issue #3.
