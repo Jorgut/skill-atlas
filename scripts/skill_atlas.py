@@ -901,6 +901,13 @@ def add_agent_commands(subparsers: argparse._SubParsersAction) -> None:
             action.add_argument("--remaining", action="append", default=[])
             action.add_argument("--test-command")
             action.add_argument("--test-result", choices=("not-run", "passed", "failed"), default="not-run")
+            action.add_argument("--test-exit-code", type=int)
+            action.add_argument("--test-passed", type=int)
+            action.add_argument("--test-failed", type=int)
+            action.add_argument("--test-skipped", type=int)
+            action.add_argument("--test-duration", type=float)
+            action.add_argument("--test-executed-at",
+                                help="ISO 8601 timestamp with a timezone; defaults to checkpoint time.")
             action.add_argument("--export", help="Also write a portable Markdown handoff for any agent or person.")
             action.add_argument("--web-export", help="Write a manual handoff bundle for web-only agents.")
             action.add_argument("--include-diff", action="store_true",

@@ -1103,23 +1103,115 @@ def write_portable_handoff(state: dict[str, Any], path: str | Path) -> Path:
     return target
 
 
+def _optional_count(value: Any, flag: str) -> int | None:
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise HandoffError(f"--{flag} must be a non-negative integer")
+    return value
+
+
+def build_test_record(args: argparse.Namespace, recorded_at: str,
+                      snapshot_id: str | None) -> dict[str, Any]:
+    """Build the test block. Skill Atlas never runs tests, so evidence stays agent-reported."""
+    result = getattr(args, "test_result", "not-run")
+    command = (getattr(args, "test_command", None) or "").strip() or None
+    exit_code = getattr(args, "test_exit_code", None)
+    passed = _optional_count(getattr(args, "test_passed", None), "test-passed")
+    failed = _optional_count(getattr(args, "test_failed", None), "test-failed")
+    skipped = _optional_count(getattr(args, "test_skipped", None), "test-skipped")
+    duration = getattr(args, "test_duration", None)
+    executed_at = getattr(args, "test_executed_at", None)
+    if exit_code is not None:
+        if isinstance(exit_code, bool) or not isinstance(exit_code, int) or exit_code < 0:
+            raise HandoffError("--test-exit-code must be a non-negative integer")
+    if result == "not-run":
+        if command or any(value is not None for value in
+                          (exit_code, passed, failed, skipped, duration, executed_at)):
+            raise HandoffError("Test details require --test-result passed or failed")
+        return {"command": None, "result": "not-run", "evidence": "not-run", "status": "not-run",
+                "snapshot_id": None, "executed_at": None, "executed_at_source": None,
+                "exit_code": None, "counts": None, "duration_seconds": None}
+    if not command:
+        raise HandoffError("A passed or failed test result requires --test-command")
+    if result == "passed" and exit_code not in (None, 0):
+        raise HandoffError("A passed result cannot have a non-zero --test-exit-code")
+    if result == "passed" and failed not in (None, 0):
+        raise HandoffError("A passed result cannot report failed tests")
+    if result == "failed" and failed == 0 and passed is not None:
+        raise HandoffError("A failed result with counts must report at least one failed test")
+    counts = None
+    if any(value is not None for value in (passed, failed, skipped)):
+        counts = {"passed": passed or 0, "failed": failed or 0, "skipped": skipped or 0}
+    if duration is not None:
+        if isinstance(duration, bool) or not isinstance(duration, (int, float)) or duration < 0:
+            raise HandoffError("--test-duration must be a non-negative number")
+        duration = float(duration)
+    source = "checkpoint-time"
+    if executed_at is None:
+        executed_at = recorded_at
+    else:
+        try:
+            parsed = datetime.fromisoformat(str(executed_at).replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise HandoffError("--test-executed-at must be an ISO 8601 timestamp") from exc
+        if parsed.tzinfo is None:
+            raise HandoffError("--test-executed-at must include a timezone")
+        source = "reported"
+    return {
+        "command": command,
+        "result": result,
+        "evidence": "agent-reported",
+        "status": "bound" if snapshot_id else "unbound",
+        "snapshot_id": snapshot_id,
+        "executed_at": executed_at,
+        "executed_at_source": source,
+        "exit_code": exit_code,
+        "counts": counts,
+        "duration_seconds": duration,
+    }
+
+
+def test_evidence_status(tests: dict[str, Any] | None, current_snapshot_id: str | None,
+                         snapshot_diff: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Describe whether a stored test claim still applies to the current workspace."""
+    tests = tests or {}
+    if tests.get("result", "not-run") == "not-run":
+        return {"status": "not-run", "reason": "No test result recorded"}
+    bound = tests.get("snapshot_id")
+    if not bound:
+        return {"status": "unbound",
+                "reason": "Record has no bound snapshot; validity cannot be checked"}
+    if bound == current_snapshot_id:
+        return {"status": "valid", "snapshot_id": bound}
+    changes: dict[str, Any] = {}
+    for klass, detail in ((snapshot_diff or {}).get("changes") or {}).items():
+        counts = detail.get("counts") or {}
+        if any(counts.values()):
+            changes[klass] = counts
+    return {"status": "stale", "snapshot_id": bound,
+            "current_snapshot_id": current_snapshot_id,
+            "reason": "The workspace changed after the test evidence was bound",
+            "changes": changes}
+
+
 def write_checkpoint(args: argparse.Namespace) -> dict[str, Any]:
     root = repo_root(args.project)
     target = state_path(root, args.task)
-    if args.test_result != "not-run" and not args.test_command:
-        raise HandoffError("A passed or failed test result requires --test-command")
     export_excludes = tuple(
         str(item) for item in (getattr(args, "export", None), getattr(args, "web_export", None)) if item
     )
     git_state = fingerprint(root, export_excludes)
     git_state["sync"] = sync_status(root)
     snapshot = snapshot_state(root, export_excludes)
+    recorded_at = datetime.now(timezone.utc).isoformat()
+    tests = build_test_record(args, recorded_at, snapshot["snapshot_id"])
     state = {
         "schema_version": CHECKPOINT_SCHEMA_VERSION,
         "project": str(root),
         "task": args.task,
         "kind": args.command,
-        "recorded_at": datetime.now(timezone.utc).isoformat(),
+        "recorded_at": recorded_at,
         "agent": args.agent,
         "summary": args.summary,
         "completed": args.completed or [],
@@ -1128,11 +1220,7 @@ def write_checkpoint(args: argparse.Namespace) -> dict[str, Any]:
         "git": git_state,
         "snapshot": snapshot,
         "exports": list(export_excludes),
-        "tests": {
-            "command": args.test_command,
-            "result": args.test_result,
-            "evidence": "agent-reported" if args.test_result != "not-run" else "not-run",
-        },
+        "tests": tests,
     }
     base = root / STATE_DIR
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -1195,6 +1283,7 @@ def inspect_checkpoint(args: argparse.Namespace) -> dict[str, Any]:
               "checkpoint": checkpoint, "current_git": current,
               "warnings": current["sync"]["warnings"],
               "notes": "Read-only inspection. Recheck files, issue and tests; no agent execution started"}
+    evidence = test_evidence_status(checkpoint.get("tests"), None)
     if version == 2 and isinstance(checkpoint.get("snapshot"), dict):
         snapshot = snapshot_state(root, exports)
         diff = snapshot_diff(checkpoint["snapshot"], snapshot)
@@ -1203,6 +1292,11 @@ def inspect_checkpoint(args: argparse.Namespace) -> dict[str, Any]:
         if not diff["consistent"]:
             result["changed_fields"] = changed + ["snapshot"]
             result["status"] = "review-required"
+        evidence = test_evidence_status(checkpoint.get("tests"), snapshot["snapshot_id"], diff)
+    result["test_evidence"] = evidence
+    if evidence["status"] == "stale":
+        result["changed_fields"] = list(dict.fromkeys(result["changed_fields"] + ["test_evidence"]))
+        result["status"] = "review-required"
     return result
 
 
@@ -1229,6 +1323,16 @@ def emit_markdown(result: dict[str, Any]) -> None:
         print(f"- next: {checkpoint['next_action']}")
     for warning in result.get("warnings") or []:
         print(f"- warning: {warning}")
+    evidence = result.get("test_evidence")
+    if evidence:
+        line = f"- test evidence: {evidence['status']}"
+        if evidence.get("reason"):
+            line += f" ({evidence['reason']})"
+        if evidence.get("changes"):
+            parts = [f"{name} +{detail.get('added', 0)} ~{detail.get('modified', 0)}"
+                     for name, detail in evidence["changes"].items()]
+            line += " — " + ", ".join(parts)
+        print(line)
     diff = result.get("snapshot_diff")
     if diff and not diff["consistent"]:
         for klass, detail in diff["changes"].items():
@@ -1300,6 +1404,12 @@ def main() -> None:
             action.add_argument("--remaining", action="append", default=[])
             action.add_argument("--test-command")
             action.add_argument("--test-result", choices=("not-run", "passed", "failed"), default="not-run")
+            action.add_argument("--test-exit-code", type=int)
+            action.add_argument("--test-passed", type=int)
+            action.add_argument("--test-failed", type=int)
+            action.add_argument("--test-skipped", type=int)
+            action.add_argument("--test-duration", type=float)
+            action.add_argument("--test-executed-at")
             action.add_argument("--export", help="Also write a portable Markdown handoff for any agent or person.")
             action.add_argument("--web-export", help="Write a manual handoff bundle for web-only agents (HANDOFF.md, prompt, tree, optional diff).")
             action.add_argument("--include-diff", action="store_true",

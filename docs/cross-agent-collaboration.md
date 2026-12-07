@@ -111,7 +111,10 @@ block that states what the fingerprint excludes. If the new working tree or
 commit differs from the saved snapshot, resume returns `review-required` and
 names the changed classes; the receiving agent must inspect the difference
 rather than assuming the previous work is valid. Schema version 1 records are
-still read with the previous five-field comparison.
+still read with the previous five-field comparison. Test evidence is bound to the
+snapshot id: when the workspace changes afterwards, resume reports the evidence
+as `stale` and lists the changed classes, while changes to ignored build output
+do not invalidate it.
 The CLI does not start other agents, execute tests, write Git commits,
 or transfer local files between machines. Actual automatic triggers
 remain platform-specific.
