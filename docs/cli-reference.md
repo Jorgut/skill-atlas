@@ -201,7 +201,10 @@ bytes, excludes, files}` to `trust-pins.json` under `--state-dir` (default
 `missing-path`, with added/removed/modified counts and up to 20 paths per class.
 `pin` also stores a static review summary (verdict and finding keys only, never
 source text), and `verify` reports new, resolved and unchanged findings, so a
-change can be reviewed as a delta rather than from scratch. It never executes the
+change can be reviewed as a delta rather than from scratch. `trust revoke --id`
+marks a pin revoked; `trust approve --id` re-reads the directory and restores
+approval. `verify` derives an `approval` view (`trusted`, `review-required` or
+`revoked`) without writing state. It never executes the
 skill, never blocks loading, and makes no network call. There is no signature or
 publisher verification.
 

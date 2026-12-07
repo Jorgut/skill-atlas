@@ -14,6 +14,8 @@ It **is**:
   and modified files;
 - a static review summary recorded with the pin, so verification can report which
   security findings are new, resolved or unchanged;
+- an explicit approval state, so a pin can be revoked and re-approved without
+  deleting its history;
 - offline: no network call, no execution, no credential access.
 
 It **is not**:
@@ -40,6 +42,10 @@ python3 <skill-root>/scripts/skill_atlas.py trust list
 # Compare a pin with the current directory.
 python3 <skill-root>/scripts/skill_atlas.py trust verify --id pdf
 python3 <skill-root>/scripts/skill_atlas.py trust verify --path ~/.agents/skills/pdf
+
+# Revoke a pin, then re-approve it after review.
+python3 <skill-root>/scripts/skill_atlas.py trust revoke --id pdf --reason "vendor changed"
+python3 <skill-root>/scripts/skill_atlas.py trust approve --id pdf
 ```
 
 All commands accept `--state-dir DIR` (default `~/.local/share/skill-atlas`,
@@ -112,6 +118,29 @@ instead of pretending the scan was compared.
 
 The scanner is a static gate, not proof of safety. A clean differential means
 "no new findings from the current rules", not "the change is safe".
+
+## Approval and revocation
+
+Every pin carries a `state`:
+
+- **approved** — set by `pin` and by `approve`;
+- **revoked** — set by `revoke --id` with an optional reason.
+
+`verify` never writes state. It derives an `approval` view:
+
+| View | Condition |
+|---|---|
+| `trusted` | approved, digest unchanged, no new findings |
+| `review-required` | approved, but the digest changed or the finding delta has new items |
+| `revoked` | explicitly revoked; this wins even when the content still matches |
+
+`approve --id` re-reads the directory, updates digest, file map, version and
+review, and sets the state back to approved. That is the "recheck, then restore
+trust" path. `revoke` only records the decision; it does not delete the pin, block
+loading, or touch the skill directory.
+
+Pins written before this feature have no `state` field and are treated as
+approved, because pinning was the approval action at the time.
 
 ## Verification statuses
 

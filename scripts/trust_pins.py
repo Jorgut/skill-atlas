@@ -190,6 +190,28 @@ def _detected_version(root: Path) -> str | None:
     return version if isinstance(version, str) and version.strip() else None
 
 
+def approval_view(entry: dict[str, Any], digest_same: bool,
+                  review: dict[str, Any]) -> dict[str, Any]:
+    """Derive the approval view without changing the stored state."""
+    state = entry.get("state") or "approved"
+    new_findings = (review.get("counts") or {}).get("new", 0) if review.get("status") == "recorded" else 0
+    if state == "revoked":
+        status = "revoked"
+    elif not digest_same or new_findings:
+        status = "review-required"
+    else:
+        status = "trusted"
+    return {
+        "state": state,
+        "status": status,
+        "approved_at": entry.get("approved_at") or entry.get("pinned_at"),
+        "revoked_at": entry.get("revoked_at"),
+        "reason": entry.get("revoked_reason"),
+        "new_findings": new_findings,
+        "notes": "Derived view; verification never changes the stored approval state",
+    }
+
+
 def pin(args: argparse.Namespace) -> dict[str, Any]:
     root = Path(args.path).expanduser().resolve()
     if not root.is_dir():
@@ -207,6 +229,10 @@ def pin(args: argparse.Namespace) -> dict[str, Any]:
         "uri": getattr(args, "uri", None),
         "version": getattr(args, "version", None) or _detected_version(root),
         "pinned_at": _now(),
+        "state": "approved",
+        "approved_at": _now(),
+        "revoked_at": None,
+        "revoked_reason": None,
         "excludes": list(DEFAULT_EXCLUDES),
         "review": review_summary(root, DEFAULT_EXCLUDES),
         **snapshot,
@@ -280,6 +306,7 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
         **base,
         "status": "intact" if same else "changed",
         "review": review,
+        "approval": approval_view(entry, same, review),
         "current_digest": current["digest"],
         "current_version": _detected_version(root),
         "counts": {"added": len(added), "removed": len(removed), "modified": len(modified)},
@@ -289,13 +316,56 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
+def revoke(args: argparse.Namespace) -> dict[str, Any]:
+    target = _state_file(getattr(args, "state_dir", None))
+    data = _load(target)
+    identifier, entry = _resolve_pin(data, args)
+    if not getattr(args, "id", None):
+        raise TrustError("Provide --id to revoke a pin")
+    entry["state"] = "revoked"
+    entry["revoked_at"] = _now()
+    entry["revoked_reason"] = getattr(args, "reason", None) or "revoked after review"
+    data["pins"][identifier] = entry
+    _save(target, data)
+    return {"status": "revoked", "id": identifier, "pin_file": str(target),
+            "revoked_at": entry["revoked_at"], "reason": entry["revoked_reason"],
+            "notes": "Local state only; the skill was not modified or blocked"}
+
+
+def approve(args: argparse.Namespace) -> dict[str, Any]:
+    target = _state_file(getattr(args, "state_dir", None))
+    data = _load(target)
+    identifier, entry = _resolve_pin(data, args)
+    if not getattr(args, "id", None):
+        raise TrustError("Provide --id to approve a pin")
+    root = Path(entry["path"])
+    if not root.is_dir():
+        raise TrustError("The pinned directory no longer exists; re-pin it instead")
+    snapshot = tree_snapshot(root, tuple(entry.get("excludes") or DEFAULT_EXCLUDES))
+    entry.update(snapshot)
+    entry["review"] = review_summary(root, tuple(entry.get("excludes") or DEFAULT_EXCLUDES))
+    entry["version"] = _detected_version(root) or entry.get("version")
+    entry["pinned_at"] = _now()
+    entry["state"] = "approved"
+    entry["approved_at"] = _now()
+    entry["revoked_at"] = None
+    entry["revoked_reason"] = None
+    data["pins"][identifier] = entry
+    _save(target, data)
+    return {"status": "approved", "id": identifier, "pin_file": str(target),
+            "digest": entry["digest"], "file_count": entry["file_count"],
+            "review_verdict": entry["review"]["verdict"],
+            "notes": "Re-approved at the current content; nothing was executed"}
+
+
 def list_pins(args: argparse.Namespace) -> dict[str, Any]:
     target = _state_file(getattr(args, "state_dir", None))
     data = _load(target)
     entries = [
         {**{key: entry.get(key) for key in
             ("id", "path", "uri", "version", "digest", "file_count", "bytes", "pinned_at")},
-         "verdict": (entry.get("review") or {}).get("verdict")}
+         "verdict": (entry.get("review") or {}).get("verdict"),
+         "state": entry.get("state") or "approved"}
         for _, entry in sorted(data["pins"].items())
     ]
     return {"status": "ok", "pin_file": str(target), "count": len(entries), "pins": entries,
@@ -303,13 +373,24 @@ def list_pins(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def emit_markdown(action: str, result: dict[str, Any]) -> None:
+    if action in ("revoke", "approve"):
+        print(f"# Trust {action}: {result['status']}")
+        print(f"- id: {result['id']}")
+        if result.get("digest"):
+            print(f"- digest: {result['digest']}")
+        if result.get("reason"):
+            print(f"- reason: {result['reason']}")
+        print(f"- pin file: `{result['pin_file']}`")
+        print(f"- note: {result['notes']}")
+        return
     if action == "list":
         print("# Trust pins")
         print(f"- pin file: `{result['pin_file']}`")
         print(f"- pins: {result['count']}")
         for item in result["pins"]:
             print(f"- {item['id']}: {item['digest'][:19]}… files={item['file_count']} "
-                  f"version={item['version'] or 'unknown'} review={item.get('verdict') or 'none'}")
+                  f"version={item['version'] or 'unknown'} review={item.get('verdict') or 'none'} "
+                  f"state={item.get('state') or 'approved'}")
             print(f"  - path: {item['path']}")
         print(f"- note: {result['notes']}")
         return
@@ -341,6 +422,12 @@ def emit_markdown(action: str, result: dict[str, Any]) -> None:
         print(f"  - modified: {name}")
     for name in result["removed"]:
         print(f"  - removed: {name}")
+    approval = result.get("approval") or {}
+    if approval:
+        line = f"- approval: {approval['status']} (state {approval['state']})"
+        if approval.get("reason"):
+            line += f" — {approval['reason']}"
+        print(line)
     review = result.get("review") or {}
     if review.get("status") == "recorded":
         counts = review["counts"]
@@ -378,4 +465,15 @@ def add_verify_arguments(parser: argparse.ArgumentParser) -> None:
 
 
 def add_list_arguments(parser: argparse.ArgumentParser) -> None:
+    add_state_arguments(parser)
+
+
+def add_revoke_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--id", required=True)
+    parser.add_argument("--reason", help="Why the pin is revoked.")
+    add_state_arguments(parser)
+
+
+def add_approve_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--id", required=True)
     add_state_arguments(parser)

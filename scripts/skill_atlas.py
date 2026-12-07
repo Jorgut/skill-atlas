@@ -1057,6 +1057,10 @@ def handle_trust(args: argparse.Namespace) -> None:
             result = trust_pins.pin(args)
         elif args.action == "verify":
             result = trust_pins.verify(args)
+        elif args.action == "revoke":
+            result = trust_pins.revoke(args)
+        elif args.action == "approve":
+            result = trust_pins.approve(args)
         else:
             result = trust_pins.list_pins(args)
     except trust_pins.TrustError as exc:
@@ -1081,6 +1085,12 @@ def add_trust_commands(subparsers: argparse._SubParsersAction) -> None:
     verify = actions.add_parser("verify", help="Recompute a pin and report changes.")
     trust_pins.add_verify_arguments(verify)
     verify.set_defaults(handler=handle_trust)
+    revoke = actions.add_parser("revoke", help="Mark a pin revoked until it is approved again.")
+    trust_pins.add_revoke_arguments(revoke)
+    revoke.set_defaults(handler=handle_trust)
+    approve = actions.add_parser("approve", help="Re-approve a pin at the current content.")
+    trust_pins.add_approve_arguments(approve)
+    approve.set_defaults(handler=handle_trust)
 
 
 def handle_sync_summary(args: argparse.Namespace) -> None:
