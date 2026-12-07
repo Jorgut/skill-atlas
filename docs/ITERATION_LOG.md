@@ -1,7 +1,7 @@
 # Iteration log
 
 Last updated: 2026-12-07
-Current release: **0.22.0-beta**
+Current release: **0.23.0-beta**
 Source checkout: `/Users/aj/Jorgut-skills/skill-atlas`
 Deployment copy: `~/.cc-switch/skills/skill-atlas`
 
@@ -36,6 +36,10 @@ open.
 | 0.22.0 | #73 | Differential security review for pinned skills | A change is reviewed as a finding delta, not from scratch |
 | 0.22.0 | #74 | Approval state, revoke and re-approve | A digest change needed somewhere to record "no longer trusted" |
 | 0.22.0 | #75 | Publisher identity and runtime boundary research | A digest proves content, not who published it or whether it is safe |
+| 0.23.0 | #77 | `outcome record/list/show/summary`: evidence-linked skill/model results | A passing test is not a successful task; the fields stay separate |
+| 0.23.0 | #78 | Observed outcomes feed `handoff advise` under the same 5-trial / 90-day gate | Recorded results can inform a recommendation without becoming a leaderboard |
+| 0.23.0 | #79 | `context budget/record/report`: handoff cost and rescan ratio | Measures declared cost; never reads sessions, never claims provider tokens |
+| 0.23.0 | #81 | Compatibility matrix, five-minute onboarding, five disposable fixtures | A file existing is not loading; a verified handoff is not proof of loading |
 
 
 ## Version note (2026-12-07)
