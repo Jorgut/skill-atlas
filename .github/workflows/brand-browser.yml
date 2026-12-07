@@ -21,6 +21,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install playwright==1.52.0
+      - run: python -m pip install playwright==1.52.0 Pillow==11.2.1
       - run: python -m playwright install --with-deps ${{ matrix.browser }}
       - run: python scripts/verify_brand_site.py --browser ${{ matrix.browser }}
