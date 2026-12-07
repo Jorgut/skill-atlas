@@ -1491,7 +1491,8 @@ def emit_markdown(result: dict[str, Any]) -> None:
         if evidence.get("reason"):
             line += f" ({evidence['reason']})"
         if evidence.get("changes"):
-            parts = [f"{name} +{detail.get('added', 0)} ~{detail.get('modified', 0)}"
+            parts = [f"{name} +{detail.get('added', 0)} "
+                     f"-{detail.get('removed', 0)} ~{detail.get('modified', 0)}"
                      for name, detail in evidence["changes"].items()]
             line += " — " + ", ".join(parts)
         print(line)
