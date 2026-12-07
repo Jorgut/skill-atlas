@@ -306,3 +306,57 @@ python3 ~/.agents/skills/skill-atlas/scripts/skill_atlas.py manage self status
 ```
 
 当前 beta 版本不会偷偷联网自更新。应先获取并审查新版，再使用 `manage self update` 预览和应用。
+
+## 8. 五分钟交接上手
+
+这是从安装到验证一次交接的最短路径。全程不会启动其他 Agent、不会 push、不会修改运行时。
+
+1. 安装并扫描。
+
+   ```bash
+   python3 scripts/skill_atlas.py install --all-platforms --commands --apply --confirm
+   python3 scripts/skill_atlas.py agents scan --format json
+   ```
+
+   `agents scan` 只报告文件证据：`configured` 不代表工具真的加载了任何内容。五个等级见
+   [Agent 兼容性](compatibility.md)。
+
+2. 查看已安装的 Skills。
+
+   ```bash
+   python3 scripts/skill_atlas.py manage scan
+   ```
+
+3. 生成五个一次性测试仓库。
+
+   ```bash
+   python3 examples/handoff-fixture/build_fixtures.py --target /tmp/sa-fixtures
+   ```
+
+4. 在干净场景里记录一次交接。
+
+   ```bash
+   cd /tmp/sa-fixtures/success-clean
+   python3 <skill-root>/scripts/skill_atlas.py checkpoint --project . --task task-1 \
+     --agent Codex --summary "初始状态" --next-action "继续" \
+     --test-command "python3 -m unittest" --test-result passed --test-exit-code 0
+   ```
+
+5. 像接收方一样验证。
+
+   ```bash
+   python3 <skill-root>/scripts/skill_atlas.py resume --project . --task task-1
+   python3 <skill-root>/scripts/skill_atlas.py evidence diff --project . --task task-1
+   ```
+
+   `checkpoint-consistent` 表示当前工作区仍与记录一致。想看重置后的
+   `review-required`，用 `mismatch-after-edit`；想看在没有任何测试声明时的
+   `not-run`，用 `insufficient-evidence`。
+
+6. 如实理解结果。
+
+   - `review-required` 不是失败，而是“继续前先检查”；
+   - `test evidence: stale` 表示测试声明之后工作区又变了；
+   - `no-checkpoint` 表示该任务在本仓库及关联 worktree 中都没有记录。
+
+测试仓库是一次性的，用完可以删除 `/tmp/sa-fixtures`。

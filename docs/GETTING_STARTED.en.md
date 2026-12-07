@@ -279,3 +279,59 @@ python3 ~/.agents/skills/skill-atlas/scripts/skill_atlas.py manage self status
 ```
 
 The beta version does not perform unattended network updates. Review a release before applying `manage self update`.
+
+## 8. Five-minute handoff walkthrough
+
+This is the shortest path from install to a verified handoff. Nothing here
+starts another agent, pushes commits or changes a runtime.
+
+1. Install and scan.
+
+   ```bash
+   python3 scripts/skill_atlas.py install --all-platforms --commands --apply --confirm
+   python3 scripts/skill_atlas.py agents scan --format json
+   ```
+
+   `agents scan` stops at file evidence. `configured` does not mean a tool loaded
+   anything; see [Agent compatibility](compatibility.md) for the five levels.
+
+2. Look at what is installed.
+
+   ```bash
+   python3 scripts/skill_atlas.py manage scan
+   ```
+
+3. Build the five disposable fixtures.
+
+   ```bash
+   python3 examples/handoff-fixture/build_fixtures.py --target /tmp/sa-fixtures
+   ```
+
+4. Record a handoff in the clean fixture.
+
+   ```bash
+   cd /tmp/sa-fixtures/success-clean
+   python3 <skill-root>/scripts/skill_atlas.py checkpoint --project . --task task-1 \
+     --agent Codex --summary "Initial state" --next-action "Continue" \
+     --test-command "python3 -m unittest" --test-result passed --test-exit-code 0
+   ```
+
+5. Verify it as a receiver would.
+
+   ```bash
+   python3 <skill-root>/scripts/skill_atlas.py resume --project . --task task-1
+   python3 <skill-root>/scripts/skill_atlas.py evidence diff --project . --task task-1
+   ```
+
+   `checkpoint-consistent` means the workspace still matches the record. Try the
+   `mismatch-after-edit` fixture to see `review-required`, and
+   `insufficient-evidence` to see a handoff with no test claim.
+
+6. Read the result honestly.
+
+   - `review-required` is not a failure; it means inspect before continuing.
+   - `test evidence: stale` means the workspace changed after the test claim.
+   - `no-checkpoint` means no record exists for that task in this repository or
+     its linked worktrees.
+
+The fixtures are disposable; delete `/tmp/sa-fixtures` when done.

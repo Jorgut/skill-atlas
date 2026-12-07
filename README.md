@@ -298,6 +298,7 @@ It reports both apparent and allocated sizes, categories, risk levels (low/mediu
 | [First-Run Tour](docs/start.md) | `start`: the explicit first-run tour, its five commands, JSON shape, suggested order, and limitations |
 | [Installation and Development Layout](docs/development-layout.md) | Which copy is the source of truth, where worktrees, installation copies, and archives belong, and how to keep an installation honest |
 | [Local Agent Environment Scan](docs/agent-environments.md) | `agents scan`: the tool catalog, evidence levels, copy audit, version mismatch, and what the scan cannot prove |
+| [Agent Compatibility](docs/compatibility.md) | The five capability levels, the current matrix, and what "handoff-verified" does and does not mean |
 | [Project Root and Duplicate Documentation Audit](docs/project-root-audit.md) | `projects audit`: duplicate-copy evidence, document hashing, nested roots, and plan-only recommendations |
 | [Agent Routing](docs/agent-routing.md) | `agents route`: user-declared quota/capability fallback suggestions; no login or account switching |
 | [Task Leases](docs/task-leases.md) | `task lease`: advisory ownership for multi-agent and multi-person work |
