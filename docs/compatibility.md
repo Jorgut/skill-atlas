@@ -24,8 +24,8 @@ filled in where a session was actually observed.
 
 | Tool | Scan | Loading | Handoff | Notes |
 |---|---|---|---|---|
-| Codex CLI `0.164.0` | `configured` | not measured (quota at probe time) | **verified** | Real relay: implemented, tested and recorded a handoff |
-| OpenCode `1.19.5` | `configured` | **verified for `AGENTS.md`** (one run) | **verified** | Real relay: resumed, continued and handed back; probe answered the `AGENTS.md` token |
+| Codex CLI `0.164.0` | `configured` | **verified for `AGENTS.md`** (3 runs) | **verified** | Real relay: implemented, tested and recorded a handoff; probe 3/3 |
+| OpenCode `1.19.5` | `configured` | **verified for `AGENTS.md`** (one run; repeats blocked) | **verified** | Real relay: resumed, continued and handed back; probe answered the `AGENTS.md` token |
 | DeepSeek Harness | `configured` | observed in one session | not run | This audit session loaded the skill through the harness catalog |
 | Claude Code `2.1.268` | `detected` | not measured (OAuth expired) | not run | Installed, but no documented entry found by the scan |
 | WorkBuddy | `configured` | not measured | not run | Adapter paths documented; loading unverified |
@@ -34,10 +34,11 @@ filled in where a session was actually observed.
 A `not-detected` result is machine-local. It says nothing about the tool on
 another machine.
 
-The OpenCode loading result comes from a single probe run; see
-[Automatic instruction loading probe](load-probe-2026-12-07.md). It is not yet
-repeated three times, and Codex and Claude Code have no loading result because
-the probe was blocked by quota and an expired session.
+The loading results come from
+[the instruction loading probe](load-probe-2026-12-07.md). Codex passed three
+consistent runs on 2026-12-08. OpenCode has one run; its repeats were blocked by
+provider connection resets. Claude Code still has no loading result because its
+OAuth session is expired.
 
 ## What "handoff-verified" means here
 

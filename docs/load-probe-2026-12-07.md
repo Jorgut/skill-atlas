@@ -23,15 +23,31 @@ means the entry was not loaded or the instruction was ignored.
 
 | Tool | Model | Result | Classification |
 |---|---|---|---|
-| OpenCode `1.19.5` | `opencode/deepseek-v4.1-flash-free` | Answered `AGENTS-ORCHID-7Q2`, no tool calls printed | **`AGENTS.md` loaded** |
-| Codex CLI `0.164.0` | `gpt-6.1-sol` | Blocked: account usage limit reached; reset 15:59 local | not measured |
-| Claude Code `2.1.268` | default | Blocked: OAuth session expired and could not be refreshed | not measured |
+| OpenCode `1.19.5` | `opencode/deepseek-v4.1-flash-free` | Answered `AGENTS-ORCHID-7Q2`, no tool calls printed | **`AGENTS.md` loaded** (1 run; repeats blocked on 2026-12-08) |
+| Codex CLI `0.164.0` | `gpt-6.1-sol` | Blocked on 2026-12-07 by an account usage limit; passed 3/3 on 2026-12-08 | **`AGENTS.md` loaded** (3 runs) |
+| Claude Code `2.1.268` | default | Blocked on both days: OAuth session expired and could not be refreshed | not measured |
 | DeepSeek Harness | this session | Not probed: no `dsh` CLI on `PATH`. An earlier session loaded the Skill Atlas *skill*, which is not a project-rules load | not measured |
 | WorkBuddy | — | No CLI available for an automated run | not measured |
 | Kimi Code CLI | — | Not installed on this machine | not measured |
 
 The OpenCode answer used the `AGENTS.md` token, not the `CLAUDE.md` or hidden
 token, which is consistent with `AGENTS.md` being its project entry.
+
+## Second run (2026-12-08)
+
+The Codex quota reset, so the blocked tool was retried three times.
+
+| Tool | Runs | Result |
+|---|---|---|
+| Codex CLI `0.164.0` (`gpt-6.1-sol`) | 3 | Answered `AGENTS-ORCHID-7Q2` all three times, with no `exec` tool calls |
+| OpenCode `1.19.5` | 3 attempts | All failed with `ECONNRESET` against the free-model endpoint, with three different models; the single 2026-12-07 success stands but was not repeated |
+| Claude Code `2.1.268` | 1 attempt | Still blocked: `OAuth session expired and could not be refreshed` |
+| DeepSeek Harness | — | No `dsh` CLI on `PATH` |
+| WorkBuddy, Kimi | — | Not runnable on this machine |
+
+Codex now has three consistent runs, so its `AGENTS.md` loading is treated as
+verified. OpenCode keeps one run; it is not upgraded to "three consistent runs"
+until the endpoint is reachable again.
 
 ## What this does and does not prove
 
