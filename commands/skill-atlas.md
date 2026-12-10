@@ -19,6 +19,11 @@ the transport boundaries: no network, no agent startup or notification, and no
 completion for `--requires-approval` messages before a person approves. See
 `docs/agent-messaging.md`.
 
+For requests about which agent wrote a file, or to find handoff and agent-state
+files missing an author mark, use `provenance check`. It is read-only unless
+the user explicitly passes both `--apply` and `--confirm` to stamp missing
+Markdown or text. It does not rewrite JSON. See `docs/author-provenance.md`.
+
 For requests to search public Skills, MCP servers, AI tools or alternatives,
 use the unified CLI with `--search-mode hybrid` (or `web` to skip local
 inventory). Follow `docs/external-search.md`: report actual per-source

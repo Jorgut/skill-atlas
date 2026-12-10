@@ -152,6 +152,7 @@ python3 scripts/skill_atlas.py message inbox --project . --task issue-28 \
 | 按统一评分标准给出 Skill、模型和工具推荐 | 编造基准结果、价格、可用性或永久模型排名 |
 | 有序的多 Skill 工作流与分阶段运行计划 | 自动派发工作，或未经明确授权切换模型 |
 | 本地交接信封、回执和人工审批门 | 通知或唤醒接收方；没有确认就不声称已送达 |
+| 哪些 agent-state 和交接文件标明了作者，哪些没有 | 把该标记当成签名，或改写 JSON 记录；页眉只有同时传入 `--apply --confirm` 才会写入 |
 | 仅计划、需要确认的重复项与项目建议 | 自动移动、合并、归档、重写或删除文件 |
 | 安装器对每个复制与软链接操作的预演 | 覆盖已有路径，或在未同时提供 `--apply` 和 `--confirm` 时应用 |
 | `.agent-state/` 与 `~/.local/share/skill-atlas` 下的本地状态文件 | 读取凭据文件、会话数据，或外泄项目文件 |
@@ -255,6 +256,7 @@ Codex 不使用捆绑的 Markdown slash 命令适配器。在 Codex 中，以 `$
 | `projects` | 只读项目根审计：重复副本、分叉文档、嵌套根目录 | `projects audit --root ~/Projects --depth 2` |
 | `message` | 可选的本地交接信封、回执、确认和人工审批门 | `message send --task issue-28 --from Codex --to "Claude Code" --summary "Review the camera diff"` |
 | `checkpoint` / `handoff` / `resume` | 保存任务范围的 Git 证据、记录交接，并在接收时只读验证 | `checkpoint --project . --task issue-28 --agent Codex --summary "..." --next-action "..."` |
+| `provenance` | 报告未标明作者、时间和任务的 Agent 文件；只有同时传入 `--apply --confirm` 才会给 Markdown 写入页眉 | `provenance check --project .` |
 | `sync` | 只读 Git 同步提醒：分支、上游、领先/落后、未提交变更和 detached HEAD 警告；从不 fetch 或 push | `sync status --project .` |
 | `handoff advise` | 基于已审核本地注册表的只读模型感知交接建议 | `handoff advise --project . --task issue-10` |
 | `closeout` | 捆绑的只读项目清单与 Closeout 评估验证 | `closeout audit --project .` |
@@ -298,11 +300,12 @@ python3 scripts/skill_atlas.py disk scan --apply --to-trash --confirm
 | [项目同步摘要](docs/sync-summary.md) | `sync summary`：紧凑的工作块结束摘要、未提交阈值建议、JSON 结构和只读行为 |
 | [菜单栏同步助手](docs/sync-helper.md) | `sync helper`：原生 macOS 菜单栏应用、安装/卸载、文件访问与 TCC 排查、无需通知权限和限制 |
 | [Agent 交接消息](docs/agent-messaging.md) | `message`：信封状态、回执、幂等、TTL、人工审批门和可选的 MCP 适配器 |
+| [作者标记](docs/author-provenance.md) | `provenance check`：用页眉或文件名记录谁在何时、为哪个任务写了文件 |
 | [跨 Agent 上下文与交接](docs/cross-agent-collaboration.md) | 配置共享规则、项目级上下文，以及已配置/已加载/交接已验证的证据等级 |
 | [组件 CLI 参考](docs/cli-reference.md) | 更底层的辅助工具、自动化输出和命令级细节 |
 | [`SKILL.md`](SKILL.md) | 完整的 Agent 工作流、所有权规则、发现策略、安全门和命令树 |
 
-更多：[公开搜索](docs/external-search.md) · [模型感知交接](docs/model-aware-handoff.md) · [多 Agent 开发计划](docs/multi-agent-development.md) · [Kimi Code CLI](docs/kimi-code.md) · [反馈回路](docs/feedback-loop.md) · [公开协作模板](templates/README.md)。
+更多：[公开搜索](docs/external-search.md) · [模型感知交接](docs/model-aware-handoff.md) · [作者标记](docs/author-provenance.md) · [多 Agent 开发计划](docs/multi-agent-development.md) · [Kimi Code CLI](docs/kimi-code.md) · [反馈回路](docs/feedback-loop.md) · [公开协作模板](templates/README.md)。
 
 ## 跨 Agent 上下文与交接
 
@@ -321,6 +324,7 @@ Agent 引导的工作流会发现工具指令条目，复用项目规则和状�
 - `agents scan` 报告本地工具和 Skill Atlas 副本证据；它从不声称运行时加载。参见[本地 Agent 环境扫描](docs/agent-environments.md)。
 - `projects audit` 对疑似项目副本分组，并报告分叉的项目文档；建议需要确认。参见[项目根与重复文档审计](docs/project-root-audit.md)。
 - `message` 记录带回执和人工审批门的本地交接信封；它从不通知或启动 Agent。参见[Agent 交接消息](docs/agent-messaging.md)。
+- `provenance check` 报告 `.agent-state/`、交接导出和额外路径中缺少作者标记的文件。只有同时传入 `--apply --confirm` 才会写入页眉。参见[作者标记](docs/author-provenance.md)。
 
 共享规则和项目状态的公开起点在 [templates/README.md](templates/README.md)：通用规则、项目规则和项目上下文。请按已验证的工具/项目要求调整，不要发布私有记录。Agent 工具仍需要各自的指令加载配置。该指南还覆盖 WorkBuddy 规则入口发现、项目指引优先级、账户范围和针对已安装版本的运行时验证。
 

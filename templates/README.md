@@ -18,6 +18,8 @@ These are reusable starting points, not the author's live rules or project histo
 
 The `.template.md` suffix keeps these examples distinct from active rule files. Do not rename them in the Skill Atlas repository to activate them for all users; install adapted copies in your intended user/project location.
 
+The templates tell an agent to mark files it writes with author provenance (a header naming the agent, time, task, and project, or a `<Agent>_<YYYY-MM-DD>_<name>.md` filename). See [Author provenance](../docs/author-provenance.md). Copying a template does not itself stamp a project file.
+
 Agents maintain meaningful project state during authorized work. Human confirmation remains necessary for unresolved goals, permissions, and consequential actions. The context template is suitable for public fictional examples; actual context may belong in a private repository or local storage. Review it before committing, and never copy credentials or private transcripts into a public example.
 
 For platform-specific discovery, WorkBuddy/Kimi guidance and optional checkpoint commands, see [Cross-Agent Context and Handoff](../docs/cross-agent-collaboration.md). These templates do not install hooks, switch models, dispatch tasks, or synchronize chats. No installer behavior is changed by copying this directory.

@@ -506,6 +506,31 @@ access troubleshooting, uninstall, and limitations.
 See [Installation and Development Layout](development-layout.md#push-before-you-hand-off-and-during-long-work)
 for recommended cadence, optional shell/scheduler/hook wiring, and the rule to never auto-push.
 
+## Author provenance
+
+`provenance check` reports agent-written files that do not record who wrote them.
+It is read-only unless `--apply` and `--confirm` are both set. See
+[Author provenance](author-provenance.md) for the header and filename convention.
+
+```bash
+python3 <skill-root>/scripts/skill_atlas.py provenance check --project .
+python3 <skill-root>/scripts/skill_atlas.py provenance check --project . --path notes --format json
+python3 <skill-root>/scripts/skill_atlas.py provenance check --project . \
+  --agent Codex --task issue-28 --provenance-project skill-atlas \
+  --apply --confirm
+```
+
+Default scope is `.agent-state/`, `.handoff/`, `.skill-atlas/`, and `HANDOFF.md`
+when those paths exist. Repeated `--path` adds a file or directory inside the
+Git root. Symlinks and paths outside the root are refused. JSON records that
+already store an agent, a time, and a task are recognized and never rewritten.
+`--apply --confirm` inserts a header only into Markdown or text files that have
+no provenance. Markdown prints `# Author provenance`, the counts, and one
+section per missing, partial, invalid, or conflicting file. JSON returns
+`{schema_version, status, project, scope, checked, counts, files, stamped,
+stamp_preview, notes}`. `status` is `clean` or `review`. A missing mark does
+not change the exit code; a refused path or a stamp without both flags exits 2.
+
 ## Local agent messages
 
 The unified CLI includes an optional `message` group for compact cross-agent
