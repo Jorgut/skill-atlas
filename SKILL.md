@@ -1,6 +1,6 @@
 ---
 name: skill-atlas
-description: "Manage agent skills across platforms: inventory, duplicates, upstream evidence, safe updates, public alternatives, task/model/tool recommendations, and multi-skill orchestration. Use also to configure shared rules, per-project context, cross-agent handoff, read-only local agent environment scanning, and optional local cross-agent messages. Read-only by default; apply changes only within explicit user authorization."
+description: "Manage agent skills across platforms: inventory, duplicates, upstream evidence, safe updates, public alternatives, task/model/tool recommendations, and multi-skill orchestration. Use also to configure shared rules, per-project context, cross-agent handoff, read-only local agent environment scanning, optional local cross-agent messages, and author provenance for agent-written files. Read-only by default; apply changes only within explicit user authorization."
 ---
 
 # Skill Atlas
@@ -26,6 +26,7 @@ Choose the workflow from the request:
 - coordinating who may work on a task across agents or people: use `task lease acquire` before editing; leases are advisory, never file locks
 - handing work to a web-only agent that cannot read the repo: use `checkpoint/handoff --web-export DIR` and read the generated `WEB_AGENT_PROMPT.md`; the bundle is manual only
 - handing a compact review or action request to a local agent: read Agent Handoff Messages below
+- finding which agent wrote a handoff or agent-state file, or marking a file an agent is about to write: read Author provenance and run `provenance check`
 - just installed, asking how to begin, or needing orientation: run `start` and follow its suggested order; do not auto-run scans
 - a downloaded or proposed third-party skill: run strict security review
 
@@ -191,15 +192,17 @@ skill-atlas
 │   └── audit      read-only audit of project roots and duplicate project docs
 ├── task
 │   └── lease      advisory lease for multi-agent/person task ownership
-└── message
-    ├── send       queue one compact handoff message for a local agent or person
-    ├── inbox      list messages addressed to one agent; read-only
-    ├── show       show one message and its local receipts; read-only
-    ├── ack        record taken, completed, or refused
-    └── approve    record a person's approval before completion
+├── message
+│   ├── send       queue one compact handoff message for a local agent or person
+│   ├── inbox      list messages addressed to one agent; read-only
+│   ├── show       show one message and its local receipts; read-only
+│   ├── ack        record taken, completed, or refused
+│   └── approve    record a person's approval before completion
+└── provenance
+    └── check      report agent-written files missing an author mark
 ```
 
-Commands are read-only by default. `install` previews its exact copy and link operations unless the user supplies both `--apply` and `--confirm`. `manage update`, `manage sync`, and `orchestrate run` always produce plans only. `manage self update` and `manage self rollback` may modify the Skill Atlas installation only when the user supplies both `--apply` and `--confirm` after reviewing the exact source or backup. The `message` actions write only under `.agent-state/messages/`; they do not contact another agent or modify project files. `message approve` records a person's local approval and must not be run on another person's behalf. `agents scan` reads filesystem metadata and local Skill Atlas manifests only; it never executes an agent tool and writes nothing. `disk scan` reads file metadata only; it never reads file contents, follows symlinks while walking, or deletes, moves, compresses, or archives anything. `projects audit` reads metadata, small `.git` files, and documentation hashes only; it never runs git and writes nothing. `sync status` reads local Git metadata only; it never fetches, pushes, commits, or rebases. `start` prints a static first-run tour (version and links) only; it runs no scan and writes nothing. `sync notify` reads local Git metadata and notifies; it never pushes, commits, or merges, and never fetches unless `--fetch` is supplied. Never install, overwrite, delete, symlink, update, or execute external actions without that explicit confirmation.
+Commands are read-only by default. `install` previews its exact copy and link operations unless the user supplies both `--apply` and `--confirm`. `manage update`, `manage sync`, and `orchestrate run` always produce plans only. `manage self update` and `manage self rollback` may modify the Skill Atlas installation only when the user supplies both `--apply` and `--confirm` after reviewing the exact source or backup. The `message` actions write only under `.agent-state/messages/`; they do not contact another agent or modify project files. `message approve` records a person's local approval and must not be run on another person's behalf. `agents scan` reads filesystem metadata and local Skill Atlas manifests only; it never executes an agent tool and writes nothing. `disk scan` reads file metadata only; it never reads file contents, follows symlinks while walking, or deletes, moves, compresses, or archives anything. `projects audit` reads metadata, small `.git` files, and documentation hashes only; it never runs git and writes nothing. `provenance check` reads Markdown, text, and JSON under `.agent-state/`, `.handoff/`, `.skill-atlas/`, and `HANDOFF.md` by default; it writes a provenance header only when both `--apply` and `--confirm` are set, and it never rewrites JSON. `sync status` reads local Git metadata only; it never fetches, pushes, commits, or rebases. `start` prints a static first-run tour (version and links) only; it runs no scan and writes nothing. `sync notify` reads local Git metadata and notifies; it never pushes, commits, or merges, and never fetches unless `--fetch` is supplied. Never install, overwrite, delete, symlink, update, or execute external actions without that explicit confirmation.
 
 Agent command syntax varies. If a platform does not pass arguments after `$skill-atlas` or does not support dollar-prefixed skill calls, accept equivalent natural language such as "Use Skill Atlas manage" or "用 Skill Atlas 编排这个任务". Preserve these command meanings across platforms.
 
@@ -548,6 +551,7 @@ For task continuity use the platform-neutral commands in
 - `sync notify`: opt-in notification for explicit projects/registry and their worktrees; silent when clean, deduplicated, never pushes.
 - `closeout audit`: run bundled read-only project inventory.
 - `closeout evals`: validate bundled Closeout evaluation cases.
+- `provenance check`: report agent-written files that do not record who wrote them, when, and for which task. Read [Author provenance](docs/author-provenance.md).
 
 Read `docs/multi-agent-development.md` and the project's own `AGENTS.md`,
 `CLAUDE.md`, issue, and architectural decisions. Never treat a checkpoint as

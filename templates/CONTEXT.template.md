@@ -47,3 +47,18 @@ Distinguish agent-reported tests from independently executed checks. For integra
 - Blockers and decisions needed: <specific unresolved issue>.
 - Next safe action: <one concrete step and prerequisite>.
 - Recovery pointers: <relevant commit, PR, checkpoint, or local backup; mark absent evidence explicitly>.
+
+## Author provenance
+
+When an agent fills or updates this file, put a provenance header at the top, before this title, or immediately after any front matter the tool requires. Replace the placeholders with the agent that wrote the update, an ISO 8601 timestamp with a timezone, the task id, and the project name:
+
+```text
+<!-- skill-atlas:provenance
+agent: <agent name>
+written_at: <YYYY-MM-DDTHH:MM:SS+00:00>
+task: <task id>
+project: <project name>
+-->
+```
+
+A new standalone note may instead use the filename `<Agent>_<YYYY-MM-DD>_<name>.md`. That form records the agent and the date only. Do not delete a previous agent's header to claim the file; add an entry here or start a new file. Checkpoint JSON and message envelopes already store the author, time, and task; do not invent a second copy of those records.

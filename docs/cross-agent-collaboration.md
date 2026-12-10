@@ -78,6 +78,8 @@ Use first-principles reasoning to choose execution: start from the outcome, fact
 
 Before overlapping edits, confirm current ownership and scope. Re-read shared state before updating it. Old assignments are historical evidence, not reliable live locks. Resolve overlapping changes before writing; do not switch another agent's branch or overwrite its work. A state-file update is a handoff record, not authorization to send a message or start work in another thread.
 
+When an agent creates or substantially rewrites a note, handoff, or state file, record author provenance: who wrote it, when, and for which task and project. The header form is a `skill-atlas:provenance` block; the lightweight form is a filename `<Agent>_<YYYY-MM-DD>_<name>.md`, which records the agent and the date only. Checkpoint JSON and message envelopes already carry those fields and stay valid. `provenance check` reports files in the agent-state and handoff areas that have neither form. It writes a header only with `--apply --confirm`, and it never rewrites JSON. A provenance mark is a claim about authorship, not a signature and not proof the named agent ran tests. See [Author provenance](author-provenance.md).
+
 For historical context already mixing multiple projects, keep the source intact. Register confirmed project paths and place new detailed progress in the corresponding project state. Extract historical summaries incrementally with source pointers and uncertainty notes when requested; do not bulk move, delete, or rewrite history based on guessed ownership. Ask only when project identity cannot be safely determined.
 
 ## Verify the handoff

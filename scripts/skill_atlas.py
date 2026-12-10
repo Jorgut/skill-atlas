@@ -16,6 +16,7 @@ import audit_skills
 import agent_environments
 import agent_handoff
 import agent_messages
+import author_provenance
 import disk_scan
 import sync_setup
 import sync_helper
@@ -1320,6 +1321,32 @@ def handle_message(args: argparse.Namespace) -> None:
         agent_messages.emit_markdown(result)
 
 
+def handle_provenance(args: argparse.Namespace) -> None:
+    try:
+        result = author_provenance.run(args)
+    except author_provenance.ProvenanceError as exc:
+        print(f"Skill Atlas provenance refused: {exc}", file=sys.stderr)
+        raise SystemExit(2) from None
+    if args.format == "json":
+        json_print(result)
+    else:
+        author_provenance.emit_markdown(result)
+
+
+def add_provenance_commands(subparsers: argparse._SubParsersAction) -> None:
+    provenance = subparsers.add_parser(
+        "provenance",
+        help="Check which agent wrote handoff and agent-state files.",
+    )
+    actions = provenance.add_subparsers(dest="action", required=True)
+    check = actions.add_parser(
+        "check",
+        help="Report agent-written files missing author provenance. Read-only unless --apply --confirm.",
+    )
+    author_provenance.add_arguments(check)
+    check.set_defaults(handler=handle_provenance)
+
+
 def add_message_commands(subparsers: argparse._SubParsersAction) -> None:
     message = subparsers.add_parser(
         "message",
@@ -1412,6 +1439,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     add_project_commands(subparsers)
     add_task_commands(subparsers)
     add_message_commands(subparsers)
+    add_provenance_commands(subparsers)
     add_handoff_advice_command(subparsers)
     add_feedback_commands(subparsers)
     add_closeout_commands(subparsers)

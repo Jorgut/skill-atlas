@@ -152,6 +152,7 @@ The first two commands only read local files. The message command writes local s
 | Skill, model, and tool recommendations scored on a shared rubric | Invent benchmarks, prices, availability, or a permanent model ranking |
 | An ordered multi-skill workflow and a staged run plan | Dispatch work automatically or switch models without explicit authorization |
 | Local handoff envelopes, receipts, and a human approval gate | Notify or wake the recipient; no delivery is claimed without an acknowledgement |
+| Which agent-state and handoff files name their author, and which do not | Treat that mark as a signature, or rewrite JSON records; a header is written only with `--apply --confirm` |
 | Plan-only duplicate and project recommendations that require confirmation | Move, merge, archive, rewrite, or delete files automatically |
 | Installer previews of every copy and symlink operation | Overwrite existing paths, or apply without both `--apply` and `--confirm` |
 | Local status files under `.agent-state/` and `~/.local/share/skill-atlas` | Read credential files, session data, or exfiltrate project files |
@@ -256,6 +257,7 @@ Codex does not use the bundled Markdown slash-command adapter. In Codex, invoke 
 | `task lease` | Advisory task ownership for multi-agent or multi-person work | `task lease acquire --project . --task issue-28 --agent Codex` |
 | `message` | Optional local handoff envelopes, receipts, acknowledgements, and a human approval gate | `message send --task issue-28 --from Codex --to "Claude Code" --summary "Review the camera diff"` |
 | `checkpoint` / `handoff` / `resume` | Save task-scoped Git evidence, record a handoff, and verify it read-only on receipt; optionally export portable Markdown | `checkpoint --project . --task issue-28 --agent Codex --summary "..." --next-action "..." --export HANDOFF.md`; add `--web-export DIR` for web-only agents |
+| `provenance` | Report agent-written files that do not name an author, time, task, and project; stamp a Markdown header only with `--apply --confirm` | `provenance check --project .` |
 | `sync` | Read-only Git sync reminder: branch, upstream, ahead/behind, dirty, detached warnings; never fetches or pushes | `sync status --project .` |
 | `evidence diff` | Structured comparison of a saved record with the current workspace: changed fields, changed classes and test-evidence state | `evidence diff --project . --task issue-28` |
 | `trust` | Pin a reviewed skill directory by digest and verify it later; report-only, no execution and no signature claims | `trust pin --path ~/.agents/skills/pdf` then `trust verify --id pdf` |
@@ -266,7 +268,7 @@ Codex does not use the bundled Markdown slash-command adapter. In Codex, invoke 
 | `create` | Select a documented Skill creation method without creating anything | `create plan "Create a skill from GitHub projects" --from github` |
 | `feedback` | Detect, prepare, and submit a sanitized local issue report with explicit authorization | `feedback detect --project . --task issue-10` |
 
-Read-only is the default. `install`, `manage self update`, and `manage self rollback` modify files only with `--apply --confirm`; `manage update`, `manage sync`, and `orchestrate run` always produce plans only. The full command tree is in [`SKILL.md`](SKILL.md).
+Read-only is the default. `install`, `manage self update`, `manage self rollback`, and `provenance check` modify files only with `--apply --confirm`; `manage update`, `manage sync`, and `orchestrate run` always produce plans only. The full command tree is in [`SKILL.md`](SKILL.md).
 
 With `/skill-atlas` or `$skill-atlas`, the rest of the line is the request. Natural-language requests are also supported:
 
@@ -307,11 +309,12 @@ It reports both apparent and allocated sizes, categories, risk levels (low/mediu
 | [Project Sync Summary](docs/sync-summary.md) | `sync summary`: compact end-of-block summary, dirty threshold guidance, JSON shape, and read-only behavior |
 | [Menu-Bar Sync Helper](docs/sync-helper.md) | `sync helper`: native macOS menu-bar app, install/uninstall, file access and TCC troubleshooting, no notification permission, limitations |
 | [Agent Handoff Messages](docs/agent-messaging.md) | `message`: envelope states, receipts, idempotency, TTL, the approval gate, and the optional MCP adapter |
+| [Author provenance](docs/author-provenance.md) | `provenance check`: header and filename marks for who wrote a file, when, and for which task |
 | [Cross-Agent Context and Handoff](docs/cross-agent-collaboration.md) | Configuring shared rules, per-project context, and the configured/loaded/handoff-verified evidence levels |
 | [Component CLI Reference](docs/cli-reference.md) | Lower-level helpers, automation output, and command-level detail |
 | [`SKILL.md`](SKILL.md) | The complete agent workflow, ownership rules, discovery policy, security gates, and command tree |
 
-More: [external search](docs/external-search.md) · [model-aware handoff](docs/model-aware-handoff.md) · [multi-agent development plan](docs/multi-agent-development.md) · [Kimi Code CLI](docs/kimi-code.md) · [feedback loop](docs/feedback-loop.md) · [public collaboration templates](templates/README.md).
+More: [external search](docs/external-search.md) · [model-aware handoff](docs/model-aware-handoff.md) · [author provenance](docs/author-provenance.md) · [multi-agent development plan](docs/multi-agent-development.md) · [Kimi Code CLI](docs/kimi-code.md) · [feedback loop](docs/feedback-loop.md) · [public collaboration templates](templates/README.md).
 
 ## Cross-Agent Context and Handoff
 
@@ -330,6 +333,7 @@ The read-only evidence commands are the place to start before changing anything:
 - `agents scan` reports local tool and Skill Atlas copy evidence; it never claims runtime loading. See [Local Agent Environment Scan](docs/agent-environments.md).
 - `projects audit` groups likely project copies and reports divergent project documents; recommendations require confirmation. See [Project Root and Duplicate Documentation Audit](docs/project-root-audit.md).
 - `message` records a local handoff envelope with receipts and an approval gate; it never notifies or starts an agent. See [Agent Handoff Messages](docs/agent-messaging.md).
+- `provenance check` reports agent-written files in `.agent-state/`, handoff exports, and optional paths that do not name an author. It writes a header only with `--apply --confirm`. See [Author provenance](docs/author-provenance.md).
 
 Public starting points for shared rules and project state are in [templates/README.md](templates/README.md): general rules, project rules, and project context. Adapt them to verified tool/project requirements without publishing private records. Agent tools still need their own instruction-loading configuration. The guide also covers WorkBuddy rule-entry discovery, project-guidance precedence, account scope, and runtime verification against the installed version.
 

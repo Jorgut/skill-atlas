@@ -19,6 +19,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import author_provenance
+
 TASK_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
 REMOTE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 STATE_DIR = ".agent-state"
@@ -911,6 +913,7 @@ def render_portable_handoff(state: dict[str, Any]) -> str:
         f"# Agent handoff — {state.get('task', 'task')}",
         "",
         f"- project: `{state.get('project', '')}`",
+        f"- task: `{state.get('task', '')}`",
         f"- kind: `{state.get('kind', 'handoff')}`",
         f"- agent: `{state.get('agent', '')}`",
         f"- recorded_at: `{state.get('recorded_at', '')}`",
@@ -957,7 +960,9 @@ def render_portable_handoff(state: dict[str, Any]) -> str:
         "- Verify Git state and run the project tests before continuing.",
         "",
     ])
-    return "\n".join(lines)
+    body = "\n".join(lines)
+    prefix = author_provenance.header_prefix(state)
+    return prefix + body if prefix else body
 
 
 def _web_prompt(state: dict[str, Any], tree: str, diff: str | None) -> str:
@@ -976,6 +981,9 @@ def _web_prompt(state: dict[str, Any], tree: str, diff: str | None) -> str:
         "## Project",
         "",
         f"- name: `{project}`",
+        f"- agent: `{state.get('agent', '')}`",
+        f"- task: `{state.get('task', '')}`",
+        f"- recorded_at: `{state.get('recorded_at', '')}`",
         f"- branch: `{git_state.get('branch', 'unknown')}`",
         f"- commit: `{git_state.get('commit', 'unknown')}`",
         f"- upstream: `{sync.get('upstream') or 'none'}`",
@@ -1033,9 +1041,12 @@ def _web_prompt(state: dict[str, Any], tree: str, diff: str | None) -> str:
         "- Do not ask for or use API keys, cookies, credentials or session data.",
         "- Do not assume your patch applies cleanly; the human will review and test it.",
         "- Do not claim you edited the local repository.",
+        "- The provenance header names who prepared this bundle. It is not a signature and it is not proof that tests ran.",
         "",
     ])
-    return "\n".join(lines)
+    body = "\n".join(lines)
+    prefix = author_provenance.header_prefix(state)
+    return prefix + body if prefix else body
 
 
 def _bounded_tree(root: Path, limit: int = 80) -> str:
@@ -1206,6 +1217,7 @@ def write_checkpoint(args: argparse.Namespace) -> dict[str, Any]:
     snapshot = snapshot_state(root, export_excludes)
     recorded_at = datetime.now(timezone.utc).isoformat()
     tests = build_test_record(args, recorded_at, snapshot["snapshot_id"])
+    provenance = author_provenance.record_from_values(args.agent, recorded_at, args.task, str(root))
     state = {
         "schema_version": CHECKPOINT_SCHEMA_VERSION,
         "project": str(root),
@@ -1222,6 +1234,8 @@ def write_checkpoint(args: argparse.Namespace) -> dict[str, Any]:
         "exports": list(export_excludes),
         "tests": tests,
     }
+    if provenance is not None:
+        state["provenance"] = provenance
     base = root / STATE_DIR
     target.parent.mkdir(parents=True, exist_ok=True)
     history = base / "history" / args.task
