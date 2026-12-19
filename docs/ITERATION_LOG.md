@@ -1,7 +1,7 @@
 # Iteration log
 
 Last updated: 2026-12-07
-Current release: **0.23.0-beta**
+Current release: **0.24.0-beta**
 Source checkout: `/Users/aj/Jorgut-skills/skill-atlas`
 Deployment copy: `~/.cc-switch/skills/skill-atlas`
 
@@ -40,6 +40,10 @@ open.
 | 0.23.0 | #78 | Observed outcomes feed `handoff advise` under the same 5-trial / 90-day gate | Recorded results can inform a recommendation without becoming a leaderboard |
 | 0.23.0 | #79 | `context budget/record/report`: handoff cost and rescan ratio | Measures declared cost; never reads sessions, never claims provider tokens |
 | 0.23.0 | #81 | Compatibility matrix, five-minute onboarding, five disposable fixtures | A file existing is not loading; a verified handoff is not proof of loading |
+| 0.24.0 | #88 | Author provenance for agent-written files | Agent-written records can carry who and what produced them |
+| 0.24.0 | #89, #90 | Instruction loading probe; Codex and OpenCode 3/3 verified | A file existing is not loading; three runs are needed to claim it |
+| 0.24.0 | #91 | Claude Code loading probe blocked by account access | No subscription, OAuth cannot refresh; stays not measured |
+| 0.24.0 | #92 | Critical facts and recall probe | Cost is measured; retention needs a restatement, marked by an evaluator |
 
 
 ## Version note (2026-12-07)
