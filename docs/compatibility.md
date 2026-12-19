@@ -27,7 +27,7 @@ filled in where a session was actually observed.
 | Codex CLI `0.164.0` | `configured` | **verified for `AGENTS.md`** (3 runs) | **verified** | Real relay: implemented, tested and recorded a handoff; probe 3/3 |
 | OpenCode `1.19.5` | `configured` | **verified for `AGENTS.md`** (3 runs) | **verified** | Real relay: resumed, continued and handed back; probe 3/3 across 2026-12-07 and 2026-12-19 |
 | DeepSeek Harness | `configured` | observed in one session | not run | This audit session loaded the skill through the harness catalog |
-| Claude Code `2.1.268` | `detected` | not measured (OAuth expired) | not run | Installed, but no documented entry found by the scan |
+| Claude Code `2.1.268` | `detected` | not measured (no active subscription; OAuth cannot refresh) | not run | Installed, but no documented entry found by the scan |
 | WorkBuddy | `configured` | not measured | not run | Adapter paths documented; loading unverified |
 | Kimi Code CLI | `not-detected` | not measured | not run | Not installed on this machine |
 
@@ -37,7 +37,8 @@ another machine.
 The loading results come from
 [the instruction loading probe](load-probe-2026-12-07.md). Codex passed three
 consistent runs on 2026-12-08 and OpenCode on 2026-12-07/2026-12-19. Claude Code
-still has no loading result because its OAuth session is expired.
+still has no loading result because there is no active subscription and its OAuth
+session cannot be refreshed.
 
 ## What "handoff-verified" means here
 
