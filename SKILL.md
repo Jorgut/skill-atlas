@@ -614,9 +614,10 @@ into one success rate. Read [docs/outcomes.md](docs/outcomes.md).
 
 Before relying on a downloaded or reviewed Skill, `trust pin --path DIR` records
 a local tree digest, version and optional source URI; `trust verify` recomputes
-it and reports added, removed and modified files. It never executes the Skill,
-never blocks loading, and does not verify signatures or publisher identity. Read
-[docs/trust-pins.md](docs/trust-pins.md).
+it and reports added, removed and modified files. `trust admit --id --by --scope` records a person's admission of an approved digest
+and `trust withdraw` removes it; admission never installs or executes. It never
+executes the Skill, never blocks loading, and does not verify signatures or
+publisher identity. Read [docs/trust-pins.md](docs/trust-pins.md).
 
 ## Model-Aware Handoff recommendation
 

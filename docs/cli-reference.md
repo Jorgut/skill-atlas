@@ -249,7 +249,10 @@ source text), and `verify` reports new, resolved and unchanged findings, so a
 change can be reviewed as a delta rather than from scratch. `trust revoke --id`
 marks a pin revoked; `trust approve --id` re-reads the directory and restores
 approval. `verify` derives an `approval` view (`trusted`, `review-required` or
-`revoked`) without writing state. It never executes the
+`revoked`) without writing state. `trust admit --id --by [--scope install|enable|use]`
+records a person's admission of an approved, unchanged digest; `trust withdraw`
+withdraws it. `verify` derives an `admission` view (`admitted`, `stale`,
+`blocked`, `withdrawn` or `not-admitted`). Admission never installs or executes. It never executes the
 skill, never blocks loading, and makes no network call. There is no signature or
 publisher verification; see [Publisher identity and runtime trust](trust-research.md) for the boundary.
 
