@@ -272,6 +272,49 @@ def _resolve_pin(data: dict[str, Any], args: argparse.Namespace) -> tuple[str, d
     raise TrustError(f"No pin for path: {resolved}")
 
 
+ADMISSION_SCOPES = ("install", "enable", "use")
+
+
+def admission_view(entry: dict[str, Any], current_digest: str | None,
+                   approval_status: str | None) -> dict[str, Any]:
+    """Derive an admission view from the stored admission and the current state.
+
+    Admission is a local record that a person allowed a specific digest to move
+    toward a later install/use step. It never installs, enables or executes
+    anything.
+    """
+    admission = entry.get("admission")
+    base = {
+        "status": "not-admitted",
+        "scope": None,
+        "by": None,
+        "at": None,
+        "digest": None,
+        "digest_matches": False,
+        "notes": "Admission is a local record only; Skill Atlas never installs or executes the skill",
+    }
+    if approval_status == "revoked":
+        return {**base, "status": "blocked", "reason": "the pin is revoked"}
+    if not isinstance(admission, dict):
+        return base
+    base.update({
+        "scope": admission.get("scope"),
+        "by": admission.get("by"),
+        "at": admission.get("at"),
+        "digest": admission.get("digest"),
+        "digest_matches": admission.get("digest") == current_digest,
+    })
+    if admission.get("state") == "withdrawn":
+        return {**base, "status": "withdrawn", "reason": admission.get("reason")}
+    if admission.get("digest") != current_digest:
+        return {**base, "status": "stale",
+                "reason": "the content changed since admission; review and admit again"}
+    if approval_status != "trusted":
+        return {**base, "status": "blocked",
+                "reason": f"approval is {approval_status or 'unknown'}"}
+    return {**base, "status": "admitted"}
+
+
 def verify(args: argparse.Namespace) -> dict[str, Any]:
     target = _state_file(getattr(args, "state_dir", None))
     data = _load(target)
@@ -302,11 +345,13 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
     review = {"status": "unrecorded", "reason": "This pin predates the review summary"}
     if isinstance(entry.get("review"), dict):
         review = _review_diff(entry["review"], review_summary(root, tuple(entry.get("excludes") or DEFAULT_EXCLUDES)))
+    approval = approval_view(entry, same, review)
     return {
         **base,
         "status": "intact" if same else "changed",
         "review": review,
-        "approval": approval_view(entry, same, review),
+        "approval": approval,
+        "admission": admission_view(entry, current["digest"], approval["status"]),
         "current_digest": current["digest"],
         "current_version": _detected_version(root),
         "counts": {"added": len(added), "removed": len(removed), "modified": len(modified)},
@@ -358,6 +403,61 @@ def approve(args: argparse.Namespace) -> dict[str, Any]:
             "notes": "Re-approved at the current content; nothing was executed"}
 
 
+def admit(args: argparse.Namespace) -> dict[str, Any]:
+    target = _state_file(getattr(args, "state_dir", None))
+    data = _load(target)
+    identifier, entry = _resolve_pin(data, args)
+    by = (getattr(args, "by", None) or "").strip()
+    if not by:
+        raise TrustError("--by is required: admission records a person's decision")
+    root = Path(entry["path"])
+    if not root.is_dir():
+        raise TrustError("The pinned directory no longer exists; re-pin it instead")
+    snapshot = tree_snapshot(root, tuple(entry.get("excludes") or DEFAULT_EXCLUDES))
+    if snapshot["digest"] != entry.get("digest"):
+        raise TrustError("The pinned content changed; approve the pin before admitting it")
+    review = (entry.get("review") or {})
+    approval = approval_view(entry, True, {"counts": {"new": 0}})
+    if approval["state"] == "revoked":
+        raise TrustError("The pin is revoked; re-approve it before admitting it")
+    if review.get("verdict") == "unsafe":
+        raise TrustError("The review verdict is unsafe; re-review before admitting")
+    entry["admission"] = {
+        "state": "admitted",
+        "scope": getattr(args, "scope", "install") or "install",
+        "by": by,
+        "at": _now(),
+        "digest": entry["digest"],
+        "version": entry.get("version"),
+        "note": getattr(args, "note", None),
+    }
+    data["pins"][identifier] = entry
+    _save(target, data)
+    return {"status": "admitted", "id": identifier, "pin_file": str(target),
+            "digest": entry["digest"], "scope": entry["admission"]["scope"],
+            "by": by, "admitted_at": entry["admission"]["at"],
+            "notes": "Local admission record only; no install or execution was performed"}
+
+
+def withdraw(args: argparse.Namespace) -> dict[str, Any]:
+    target = _state_file(getattr(args, "state_dir", None))
+    data = _load(target)
+    identifier, entry = _resolve_pin(data, args)
+    admission = entry.get("admission")
+    if not isinstance(admission, dict):
+        raise TrustError("This pin has no admission to withdraw")
+    admission["state"] = "withdrawn"
+    admission["withdrawn_at"] = _now()
+    admission["withdrawn_by"] = (getattr(args, "by", None) or "").strip() or None
+    admission["reason"] = getattr(args, "reason", None) or "withdrawn by reviewer"
+    entry["admission"] = admission
+    data["pins"][identifier] = entry
+    _save(target, data)
+    return {"status": "withdrawn", "id": identifier, "pin_file": str(target),
+            "reason": admission["reason"], "withdrawn_at": admission["withdrawn_at"],
+            "notes": "Local admission record only; no install or execution was performed"}
+
+
 def list_pins(args: argparse.Namespace) -> dict[str, Any]:
     target = _state_file(getattr(args, "state_dir", None))
     data = _load(target)
@@ -365,7 +465,9 @@ def list_pins(args: argparse.Namespace) -> dict[str, Any]:
         {**{key: entry.get(key) for key in
             ("id", "path", "uri", "version", "digest", "file_count", "bytes", "pinned_at")},
          "verdict": (entry.get("review") or {}).get("verdict"),
-         "state": entry.get("state") or "approved"}
+         "state": entry.get("state") or "approved",
+         "admission": admission_view(entry, entry.get("digest"),
+                                     "revoked" if (entry.get("state") == "revoked") else "trusted")["status"]}
         for _, entry in sorted(data["pins"].items())
     ]
     return {"status": "ok", "pin_file": str(target), "count": len(entries), "pins": entries,
@@ -373,6 +475,20 @@ def list_pins(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def emit_markdown(action: str, result: dict[str, Any]) -> None:
+    if action in ("admit", "withdraw"):
+        print(f"# Trust {action}: {result['status']}")
+        print(f"- id: {result['id']}")
+        if result.get("digest"):
+            print(f"- digest: {result['digest']}")
+        if result.get("scope"):
+            print(f"- scope: {result['scope']}")
+        if result.get("by"):
+            print(f"- by: {result['by']}")
+        if result.get("reason"):
+            print(f"- reason: {result['reason']}")
+        print(f"- pin file: `{result['pin_file']}`")
+        print(f"- note: {result['notes']}")
+        return
     if action in ("revoke", "approve"):
         print(f"# Trust {action}: {result['status']}")
         print(f"- id: {result['id']}")
@@ -390,7 +506,7 @@ def emit_markdown(action: str, result: dict[str, Any]) -> None:
         for item in result["pins"]:
             print(f"- {item['id']}: {item['digest'][:19]}… files={item['file_count']} "
                   f"version={item['version'] or 'unknown'} review={item.get('verdict') or 'none'} "
-                  f"state={item.get('state') or 'approved'}")
+                  f"state={item.get('state') or 'approved'} admission={item.get('admission')}")
             print(f"  - path: {item['path']}")
         print(f"- note: {result['notes']}")
         return
@@ -427,6 +543,14 @@ def emit_markdown(action: str, result: dict[str, Any]) -> None:
         line = f"- approval: {approval['status']} (state {approval['state']})"
         if approval.get("reason"):
             line += f" — {approval['reason']}"
+        print(line)
+    admission = result.get("admission") or {}
+    if admission:
+        line = f"- admission: {admission['status']}"
+        if admission.get("scope"):
+            line += f" (scope {admission['scope']}, by {admission.get('by')})"
+        if admission.get("reason"):
+            line += f" — {admission['reason']}"
         print(line)
     review = result.get("review") or {}
     if review.get("status") == "recorded":
@@ -476,4 +600,19 @@ def add_revoke_arguments(parser: argparse.ArgumentParser) -> None:
 
 def add_approve_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--id", required=True)
+    add_state_arguments(parser)
+
+
+def add_admit_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--id", required=True)
+    parser.add_argument("--by", required=True, help="Person making the admission decision.")
+    parser.add_argument("--scope", choices=ADMISSION_SCOPES, default="install")
+    parser.add_argument("--note")
+    add_state_arguments(parser)
+
+
+def add_withdraw_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--id", required=True)
+    parser.add_argument("--by", help="Person withdrawing the admission.")
+    parser.add_argument("--reason")
     add_state_arguments(parser)

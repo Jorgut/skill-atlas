@@ -46,6 +46,10 @@ python3 <skill-root>/scripts/skill_atlas.py trust verify --path ~/.agents/skills
 # Revoke a pin, then re-approve it after review.
 python3 <skill-root>/scripts/skill_atlas.py trust revoke --id pdf --reason "vendor changed"
 python3 <skill-root>/scripts/skill_atlas.py trust approve --id pdf
+
+# Record a person's admission of the approved digest, or withdraw it.
+python3 <skill-root>/scripts/skill_atlas.py trust admit --id pdf --by "Your Name" --scope install
+python3 <skill-root>/scripts/skill_atlas.py trust withdraw --id pdf --by "Your Name" --reason "vendor changed"
 ```
 
 All commands accept `--state-dir DIR` (default `~/.local/share/skill-atlas`,
@@ -141,6 +145,39 @@ loading, or touch the skill directory.
 
 Pins written before this feature have no `state` field and are treated as
 approved, because pinning was the approval action at the time.
+
+## Admission
+
+Admission is a local record that a person allowed a specific approved digest to
+move toward a later install or use step. It does **not** install, enable or
+execute anything, and Skill Atlas never performs those steps.
+
+```
+trust.admission = {
+  state: admitted | withdrawn,
+  scope: install | enable | use,
+  by, at, digest, version, note
+}
+```
+
+`trust admit --id --by --scope` requires the pin to be approved and its current
+digest to match the pin; it refuses a changed or revoked pin and an `unsafe`
+review verdict. It records the digest, the scope and the person who made the
+decision. `trust withdraw --id --by --reason` marks the admission withdrawn
+without deleting the pin. A new pin or approve replaces any earlier admission.
+
+`trust verify` derives an `admission` view without writing state:
+
+| View | Condition |
+|---|---|
+| `admitted` | admitted, digest matches, approval is trusted |
+| `stale` | the content changed since admission |
+| `blocked` | the pin is revoked, or approval is not trusted |
+| `withdrawn` | explicitly withdrawn |
+| `not-admitted` | no admission recorded |
+
+The admission is a record, not authorization from Skill Atlas: without a host
+that consults it and is itself permitted to install, nothing is enforced.
 
 ## Verification statuses
 

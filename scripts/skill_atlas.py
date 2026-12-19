@@ -1142,6 +1142,10 @@ def handle_trust(args: argparse.Namespace) -> None:
             result = trust_pins.revoke(args)
         elif args.action == "approve":
             result = trust_pins.approve(args)
+        elif args.action == "admit":
+            result = trust_pins.admit(args)
+        elif args.action == "withdraw":
+            result = trust_pins.withdraw(args)
         else:
             result = trust_pins.list_pins(args)
     except trust_pins.TrustError as exc:
@@ -1172,6 +1176,12 @@ def add_trust_commands(subparsers: argparse._SubParsersAction) -> None:
     approve = actions.add_parser("approve", help="Re-approve a pin at the current content.")
     trust_pins.add_approve_arguments(approve)
     approve.set_defaults(handler=handle_trust)
+    admit = actions.add_parser("admit", help="Record a person's admission of an approved pin.")
+    trust_pins.add_admit_arguments(admit)
+    admit.set_defaults(handler=handle_trust)
+    withdraw = actions.add_parser("withdraw", help="Withdraw a recorded admission.")
+    trust_pins.add_withdraw_arguments(withdraw)
+    withdraw.set_defaults(handler=handle_trust)
 
 
 def handle_sync_summary(args: argparse.Namespace) -> None:
