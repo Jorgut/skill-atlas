@@ -21,8 +21,8 @@ It **is not**:
 - a provider measurement: Skill Atlas never reads session files, logs or
   credentials, so it cannot know a model's real token counter;
 - a tokenizer: `artifact_tokens_estimate` is `bytes / 4`, an estimate;
-- a probe of what the receiver understood: the recall probe described in the
-  roadmap needs a critical-facts list that does not exist yet.
+- an automatic judge of what the receiver understood: the recall probe requires
+  an evaluator to mark each critical fact; Skill Atlas only stores the marks.
 
 ## Commands
 
@@ -92,9 +92,37 @@ at the right files.
 - `full_rescan_bytes` counts file bytes, not tool output or conversation history.
 - No session file, log, credential or source content is read or stored.
 
-## Future: the recall probe
+## Recall probe
 
-The remaining half of the roadmap item needs a `critical_facts` list in the
-checkpoint. With it, a receiver could restate the objective, decisions and next
-action before reading code, and the report could show recall instead of only
-cost. That is not implemented; this command deliberately stops at measurement.
+A checkpoint can carry `critical_facts`: each fact has an id, a kind
+(`invariant`, `decision`, `rejected-alternative`, `trap`, `verification`, or
+the generic `fact`) and one sentence.
+
+```bash
+# Record the facts with the checkpoint/handoff.
+python3 <skill-root>/scripts/skill_atlas.py checkpoint --project . --task issue-28 \
+  --agent Codex --summary "..." --next-action "..." \
+  --critical-fact "decision: keep the cache key unchanged" \
+  --critical-fact "invariant: output is sorted"
+
+# List them for the probe.
+python3 <skill-root>/scripts/skill_atlas.py context probe --project . --task issue-28
+
+# Record an evaluator's marking after the receiver restates each fact.
+python3 <skill-root>/scripts/skill_atlas.py context probe --project . --task issue-28 \
+  --agent OpenCode --result cf_abc123=correct --result cf_def456=partial
+```
+
+`context probe` without `--agent` is read-only and lists the facts with an
+instruction to have the receiver restate them **before reading code**. With
+`--agent` and one or more `--result ID=correct|partial|missing` it stores a probe
+record in `.agent-state/context/<task>.json`: `recall = (correct + 0.5 * partial)
+/ total`, an unanswered fact counts as missing, and the result includes the
+missing facts. `context report` shows the latest `probe_recall`.
+
+The marking is an evaluator's judgement, not an automatic comprehension score;
+Skill Atlas reads no session and does not compare the receiver's text. A probe
+with no record or no facts returns `no-checkpoint` or `no-critical-facts`.
+
+The probe is implemented as described above; the only limit is that the
+marking depends on an evaluator and the attempt is not enforced.

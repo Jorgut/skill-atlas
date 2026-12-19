@@ -1206,6 +1206,38 @@ def test_evidence_status(tests: dict[str, Any] | None, current_snapshot_id: str 
             "changes": changes}
 
 
+FACT_KINDS = ("invariant", "decision", "rejected-alternative", "trap", "verification")
+MAX_CRITICAL_FACTS = 50
+
+
+def build_critical_facts(values: list[str] | None) -> list[dict[str, Any]]:
+    """Turn --critical-fact strings into ided records; kind prefix is optional."""
+    facts: list[dict[str, Any]] = []
+    for raw in values or []:
+        text = (raw or "").strip()
+        if not text:
+            raise HandoffError("--critical-fact cannot be empty")
+        kind = "fact"
+        lowered = text.lower()
+        for candidate in FACT_KINDS:
+            prefix = candidate + ":"
+            if lowered.startswith(prefix):
+                kind = candidate
+                text = text[len(prefix):].strip()
+                break
+        if not text:
+            raise HandoffError("--critical-fact needs a description after its kind")
+        if len(text) > 300:
+            raise HandoffError("--critical-fact must be at most 300 characters")
+        if not text.isprintable() and "\n" not in text:
+            raise HandoffError("--critical-fact contains control characters")
+        digest = hashlib.sha256(f"{kind}:{text}".encode("utf-8")).hexdigest()[:10]
+        facts.append({"id": "cf_" + digest, "kind": kind, "text": text})
+    if len(facts) > MAX_CRITICAL_FACTS:
+        raise HandoffError(f"At most {MAX_CRITICAL_FACTS} critical facts are allowed")
+    return facts
+
+
 def write_checkpoint(args: argparse.Namespace) -> dict[str, Any]:
     root = repo_root(args.project)
     target = state_path(root, args.task)
@@ -1217,6 +1249,7 @@ def write_checkpoint(args: argparse.Namespace) -> dict[str, Any]:
     snapshot = snapshot_state(root, export_excludes)
     recorded_at = datetime.now(timezone.utc).isoformat()
     tests = build_test_record(args, recorded_at, snapshot["snapshot_id"])
+    facts = build_critical_facts(getattr(args, "critical_fact", None))
     provenance = author_provenance.record_from_values(args.agent, recorded_at, args.task, str(root))
     state = {
         "schema_version": CHECKPOINT_SCHEMA_VERSION,
@@ -1234,6 +1267,8 @@ def write_checkpoint(args: argparse.Namespace) -> dict[str, Any]:
         "exports": list(export_excludes),
         "tests": tests,
     }
+    if facts:
+        state["critical_facts"] = facts
     if provenance is not None:
         state["provenance"] = provenance
     base = root / STATE_DIR
@@ -1587,6 +1622,7 @@ def main() -> None:
             action.add_argument("--remaining", action="append", default=[])
             action.add_argument("--test-command")
             action.add_argument("--test-result", choices=("not-run", "passed", "failed"), default="not-run")
+            action.add_argument("--critical-fact", action="append", default=[])
             action.add_argument("--test-exit-code", type=int)
             action.add_argument("--test-passed", type=int)
             action.add_argument("--test-failed", type=int)
