@@ -596,8 +596,11 @@ hooks, `kimi -p`, and ACP do not establish automatic rate-limit failover.
 `context budget` measures the saved record (bytes, an explicit bytes/4 token
 estimate, pointers and a full-rescan cost); `context record` stores declared
 receiver usage with an evidence label; `context report` derives a rescan ratio and
-compensation reads. It never reads sessions or logs, and token counts are
-estimates. Read [docs/handoff-context.md](docs/handoff-context.md).
+compensation reads. `checkpoint --critical-fact "kind: text"` records facts the
+receiver should restate; `context probe` lists them and, with `--agent` and
+`--result ID=correct|partial|missing`, records an evaluator's marking. It never
+reads sessions or logs, and token counts are estimates. Read
+[docs/handoff-context.md](docs/handoff-context.md).
 
 ## Skill and model outcomes
 

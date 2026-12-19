@@ -201,6 +201,14 @@ declared usage entry (`handoff`, `pointer-target`, `source-rescan`, `tool-output
 with an evidence label. `report` adds the rescan ratio, compensation reads and an
 evidence mix. Token counts are estimates, never provider measurements.
 
+`checkpoint` and `handoff` accept repeated `--critical-fact "kind: text"` (kinds
+`invariant`, `decision`, `rejected-alternative`, `trap`, `verification`).
+`context probe` lists them; with `--agent` and repeated
+`--result ID=correct|partial|missing` it records an evaluator's marking, with
+`recall = (correct + 0.5 * partial) / total` and unanswered facts counted as
+missing. `context report` shows the latest `probe_recall`. The marking is a
+judgement, not an automatic comprehension score.
+
 ## Skill and model outcomes
 
 `outcome` records what a skill and model produced on a task, with evidence

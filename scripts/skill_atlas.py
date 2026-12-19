@@ -927,6 +927,8 @@ def add_agent_commands(subparsers: argparse._SubParsersAction) -> None:
             action.add_argument("--remaining", action="append", default=[])
             action.add_argument("--test-command")
             action.add_argument("--test-result", choices=("not-run", "passed", "failed"), default="not-run")
+            action.add_argument("--critical-fact", action="append", default=[],
+                                help="A fact the receiver should restate (kind: text); repeatable.")
             action.add_argument("--test-exit-code", type=int)
             action.add_argument("--test-passed", type=int)
             action.add_argument("--test-failed", type=int)
@@ -1062,6 +1064,8 @@ def handle_context(args: argparse.Namespace) -> None:
                                             args.evidence, args.note)
         elif args.action == "report":
             result = handoff_context.report(args.project, args.task)
+        elif args.action == "probe":
+            result = handoff_context.probe(args.project, args.task, args.agent, args.result)
         else:
             result = handoff_context.budget(args.project, args.task)
     except (handoff_context.ContextError, agent_handoff.HandoffError) as exc:
@@ -1086,6 +1090,9 @@ def add_context_commands(subparsers: argparse._SubParsersAction) -> None:
     report = actions.add_parser("report", help="Combine the budget with declared usage.")
     handoff_context.add_common_arguments(report)
     report.set_defaults(handler=handle_context)
+    probe = actions.add_parser("probe", help="List critical facts or record a recall probe result.")
+    handoff_context.add_probe_arguments(probe)
+    probe.set_defaults(handler=handle_context)
 
 
 def handle_outcome(args: argparse.Namespace) -> None:

@@ -35,7 +35,7 @@ def _store(root: Path, task: str) -> Path:
 
 def _load(path: Path, task: str) -> dict[str, Any]:
     if not path.is_file():
-        return {"schema_version": 1, "task": task, "usage": []}
+        return {"schema_version": 1, "task": task, "usage": [], "probes": []}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
@@ -44,6 +44,8 @@ def _load(path: Path, task: str) -> dict[str, Any]:
         raise ContextError("Context store requires schema_version=1")
     if not isinstance(data.get("usage"), list):
         raise ContextError("Context store requires a 'usage' list")
+    if not isinstance(data.get("probes", []), list):
+        raise ContextError("Context store 'probes' must be a list")
     return data
 
 
@@ -172,6 +174,76 @@ def record(project: str | Path, task: str, agent: str, phase: str, source: str,
             "notes": "Local declaration only; no session, log or source file was read"}
 
 
+PROBE_RESULTS = ("correct", "partial", "missing")
+
+
+def _facts(root: Path, task: str) -> tuple[list[dict[str, Any]] | None, Path, Path | None]:
+    target, source = agent_handoff.resolve_checkpoint(root, task)
+    if source is None:
+        return None, target, None
+    try:
+        checkpoint = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ContextError("Checkpoint file is invalid or unreadable") from exc
+    facts = checkpoint.get("critical_facts")
+    return (facts if isinstance(facts, list) else []), target, source
+
+
+def probe(project: str | Path, task: str, agent: str | None = None,
+          results: list[str] | None = None) -> dict[str, Any]:
+    """List critical facts for a recall probe, or record the receiver's answers.
+
+    The facts are the ground truth; the receiver restates them before reading
+    code and an evaluator marks each fact correct, partial or missing.
+    """
+    root = agent_handoff.repo_root(project)
+    facts, target, source = _facts(root, task)
+    if source is None:
+        return {"status": "no-checkpoint", "task": task, "state_file": str(target),
+                "notes": "No record was found; record a checkpoint with critical facts first"}
+    if not facts:
+        return {"status": "no-critical-facts", "task": task, "state_file": str(target),
+                "notes": "The checkpoint has no critical_facts; add --critical-fact when recording it"}
+    if not results:
+        return {"status": "ok", "task": task, "state_file": str(target),
+                "resolved_from": str(source) if source != root else None,
+                "facts": facts,
+                "instructions": "Ask the receiver to restate these facts before reading code; "
+                                "record answers with --result ID=correct|partial|missing.",
+                "notes": "Read-only listing; no source file or session was read"}
+    if not agent:
+        raise ContextError("--agent is required when recording probe results")
+    known = {item["id"] for item in facts}
+    parsed: dict[str, str] = {}
+    for raw in results:
+        if "=" not in raw:
+            raise ContextError("--result must be <fact-id>=correct|partial|missing")
+        fact_id, value = raw.split("=", 1)
+        if fact_id not in known:
+            raise ContextError(f"Unknown fact id: {fact_id}")
+        if value not in PROBE_RESULTS:
+            raise ContextError("--result value must be correct, partial or missing")
+        parsed[fact_id] = value
+    counts = {name: 0 for name in PROBE_RESULTS}
+    for fact in facts:
+        counts[parsed.get(fact["id"], "missing")] += 1
+    recall = round((counts["correct"] + 0.5 * counts["partial"]) / len(facts), 3)
+    label = "full-recall" if recall == 1 else ("partial-recall" if recall > 0 else "no-recall")
+    path = _store(root, task)
+    data = _load(path, task)
+    probes = data.setdefault("probes", [])
+    if len(probes) >= MAX_RECORDS:
+        raise ContextError(f"At most {MAX_RECORDS} probe records are kept per task")
+    entry = {"agent": agent, "recorded_at": _now(), "results": parsed,
+             "counts": counts, "recall": recall, "probe_status": label}
+    probes.append(entry)
+    _save(path, data)
+    missing = [item for item in facts if parsed.get(item["id"], "missing") == "missing"]
+    return {"status": "recorded", "task": task, "state_file": str(target),
+            "store_file": str(path), "probe": entry, "missing": missing,
+            "notes": "Evaluator marks only; no source file or session was read"}
+
+
 def report(project: str | Path, task: str) -> dict[str, Any]:
     measured = budget(project, task)
     if measured["status"] == "no-checkpoint":
@@ -211,7 +283,10 @@ def report(project: str | Path, task: str) -> dict[str, Any]:
             "unverified_records": unverified,
             "observed_records": observed,
             "evidence_status": evidence_status,
+            "probe_recall": ((data.get("probes") or [{}])[-1].get("recall")
+                             if data.get("probes") else None),
         },
+        "probe": (data.get("probes") or [None])[-1],
         "notes": [
             "Ratios use declared usage, not provider token counts",
             "A rescan_ratio near 1 means the receiver mostly re-read the project",
@@ -224,6 +299,27 @@ def emit_markdown(action: str, result: dict[str, Any]) -> None:
         print(f"# Context {action}: no-checkpoint")
         print(f"- task: {result['task']}")
         print(f"- note: {result['notes']}")
+        return
+    if action == "probe":
+        if result["status"] == "no-critical-facts":
+            print(f"# Context probe: no-critical-facts")
+            print(f"- task: {result['task']}")
+            print(f"- note: {result['notes']}")
+            return
+        if result["status"] == "recorded":
+            probe = result["probe"]
+            print("# Context probe: recorded")
+            print(f"- task: {result['task']}")
+            print(f"- agent: {probe['agent']} · recall {probe['recall']} ({probe['probe_status']})")
+            print(f"- counts: {probe['counts']}")
+            for item in result.get("missing") or []:
+                print(f"- missing: {item['id']} ({item['kind']}): {item['text']}")
+            print(f"- note: {result['notes']}")
+            return
+        print(f"# Context probe: {result['task']}")
+        for item in result["facts"]:
+            print(f"- {item['id']} [{item['kind']}]: {item['text']}")
+        print(f"- note: {result['instructions']}")
         return
     if action == "record":
         item = result["record"]
@@ -244,6 +340,8 @@ def emit_markdown(action: str, result: dict[str, Any]) -> None:
     print(f"- full rescan: {items['full_rescan_bytes']} bytes")
     if action == "report":
         metrics = result["metrics"]
+        if metrics.get("probe_recall") is not None:
+            print(f"- probe recall: {metrics['probe_recall']}")
         print(f"- usage records: {result['usage_records']} ({metrics['evidence_status']})")
         print(f"- recorded bytes: {metrics['recorded_bytes']} "
               f"(handoff {metrics['handoff_bytes']}, rescan {metrics['rescan_bytes']})")
@@ -268,4 +366,11 @@ def add_record_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--tokens", type=int)
     parser.add_argument("--evidence", choices=EVIDENCE, default="agent-reported")
     parser.add_argument("--note")
+    add_common_arguments(parser)
+
+
+def add_probe_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--agent", help="Receiver name; required when recording results.")
+    parser.add_argument("--result", action="append", default=[],
+                        help="Evaluator marking: FACT_ID=correct|partial|missing; repeatable.")
     add_common_arguments(parser)
