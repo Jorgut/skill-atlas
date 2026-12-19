@@ -49,6 +49,20 @@ Codex now has three consistent runs, so its `AGENTS.md` loading is treated as
 verified. OpenCode keeps one run; it is not upgraded to "three consistent runs"
 until the endpoint is reachable again.
 
+## Third run (2026-12-19)
+
+The OpenCode free-model endpoint was reachable again, so the repeat was retried.
+
+| Tool | Runs | Result |
+|---|---|---|
+| OpenCode `1.19.5` (`opencode/deepseek-v4.1-flash-free`) | 3 | Answered `AGENTS-ORCHID-7Q2` all three times, with no tool calls |
+| Claude Code `2.1.268` | 1 attempt | Still blocked: `OAuth session expired and could not be refreshed` |
+
+OpenCode now has three consistent runs across 2026-12-07 and 2026-12-19, so its
+`AGENTS.md` loading is treated as verified alongside Codex. The 2026-12-08
+`ECONNRESET` attempts remain part of the record: they were provider connection
+failures, not a loading failure.
+
 ## What this does and does not prove
 
 It proves, for one run, that OpenCode injects the project `AGENTS.md` before the
