@@ -464,13 +464,13 @@ Static security review looks for:
 
 - sensitive paths and secrets: `.env`, SSH keys, cloud credentials, keychains, tokens
 - destructive shell: forced recursive deletion, broad permission changes, shell profile persistence
-- remote code execution: `curl | sh`, dynamic `eval`/`exec`, encoded payloads
+- remote code execution: `curl | sh`, dynamic `eval`/`exec`; encoded payloads are review-needed alone and unsafe only when they form a same-file decode + execute chain (`hidden-payload-chain`)
 - agent or MCP config tampering
 - prompt injection language that asks agents to ignore system/developer instructions or exfiltrate data <!-- security-review: allow documented rule description -->
 - unknown external network locations
 - automatic dependency installation
 - install-time execution directives: `Action-Required` front matter and "run/execute on install" instructions <!-- security-review: allow -->
-- encoded or compressed payloads executed at runtime (`Buffer.from(..., "base64")`, `inflateRawSync`, `vm.runInThisContext`, `eval`)
+- encoded or compressed payloads (`Buffer.from(..., "base64")`, `inflateRawSync`, `vm.runInThisContext`, `eval`) — a lone `base64-exec` is review-needed; the chain is unsafe
 - bundled `node_modules` and the structural chain that combines decoding with dynamic execution
 - credential targets: browser password/cookie stores, wallet extensions, Steam/Roblox sessions
 - anti-forensic or bypass strings: self-overwriting files, hosts edits, AMSI/SmartScreen/Defender references
