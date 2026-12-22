@@ -23,6 +23,7 @@ import sync_helper
 import start_guide
 import task_lease
 import trust_pins
+import security_selfcheck
 import outcomes
 import handoff_context
 import handoff_advisor
@@ -1184,6 +1185,27 @@ def add_trust_commands(subparsers: argparse._SubParsersAction) -> None:
     withdraw.set_defaults(handler=handle_trust)
 
 
+
+def handle_security(args: argparse.Namespace) -> None:
+    report = security_selfcheck.audit(args.root or None, strict=args.strict)
+    if args.format == "json":
+        json_print(report)
+    else:
+        print(security_selfcheck.render_markdown(report))
+
+
+def add_security_commands(subparsers: argparse._SubParsersAction) -> None:
+    security = subparsers.add_parser(
+        "security", help="Static security review and local skill self-check.")
+    actions = security.add_subparsers(dest="action", required=True)
+    audit = actions.add_parser(
+        "audit", help="Inventory local skills and run the static review over each.")
+    audit.add_argument("--root", action="append", default=[],
+                       help="Skill root to scan. May be repeated.")
+    audit.add_argument("--strict", action="store_true")
+    audit.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    audit.set_defaults(handler=handle_security)
+
 def handle_sync_summary(args: argparse.Namespace) -> None:
     try:
         result = agent_handoff.sync_summary(args.project, dirty_threshold=args.dirty_min_files,
@@ -1448,6 +1470,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     add_agent_commands(subparsers)
     add_evidence_commands(subparsers)
     add_trust_commands(subparsers)
+    add_security_commands(subparsers)
     add_outcome_commands(subparsers)
     add_context_commands(subparsers)
     add_sync_commands(subparsers)

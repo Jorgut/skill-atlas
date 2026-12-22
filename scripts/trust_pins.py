@@ -26,7 +26,7 @@ import security_review_skills
 SCHEMA_VERSION = 1
 ALGORITHM = "sha256-tree-v1"
 PIN_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
-DEFAULT_EXCLUDES = (".git", "node_modules", "__pycache__", ".venv", ".DS_Store")
+DEFAULT_EXCLUDES = (".git", "__pycache__", ".venv", ".DS_Store")
 DEFAULT_STATE = Path.home() / ".local" / "share" / "skill-atlas" / "trust-pins.json"
 
 

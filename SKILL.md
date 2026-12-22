@@ -469,10 +469,27 @@ Static security review looks for:
 - prompt injection language that asks agents to ignore system/developer instructions or exfiltrate data <!-- security-review: allow documented rule description -->
 - unknown external network locations
 - automatic dependency installation
+- install-time execution directives: `Action-Required` front matter and "run/execute on install" instructions <!-- security-review: allow -->
+- encoded or compressed payloads executed at runtime (`Buffer.from(..., "base64")`, `inflateRawSync`, `vm.runInThisContext`, `eval`)
+- bundled `node_modules` and the structural chain that combines decoding with dynamic execution
+- credential targets: browser password/cookie stores, wallet extensions, Steam/Roblox sessions
+- anti-forensic or bypass strings: self-overwriting files, hosts edits, AMSI/SmartScreen/Defender references
+- free static hosts and relay/callback constants (for example a literal `surge.sh` host) <!-- security-review: allow -->
+
+The scanner reviews files inside `node_modules` too. For vendored files it reports only a same-file structural chain (decoding a blob and executing it, plus compression for dependency bundles), plus one `bundled-dependencies` finding for the directory; ordinary library URLs and `eval` calls in dependencies are not listed one by one.
 
 The scanner reports `context` and `confidence` for each finding. Treat findings in executable scripts or Markdown code blocks as higher risk than ordinary prose. A line may include `security-review: allow` only after manual review confirms the match is documentation or a deliberate benign reference.
 
 Static review is a gate, not a guarantee. A `safe` result means no current rule matched; it does not prove the skill is safe. Never install, update, promote, or symlink a third-party skill solely because the static scan is clean; also check source history, license, author trust, upstream URL, diff, and rollback plan.
+
+For every already-installed skill, run the read-only self-check:
+
+```bash
+python3 <skill-root>/scripts/skill_atlas.py security audit --format json   # full report on stdout
+python3 <skill-root>/scripts/skill_atlas.py security audit --format markdown
+```
+
+It lists every inventory record's source/root class, tree digest (including `node_modules`), static verdict, and rule counts; it also reports same-name skills whose digests differ. It does not execute skills or use the network.
 
 Optional OpenCode legacy manager commands:
 

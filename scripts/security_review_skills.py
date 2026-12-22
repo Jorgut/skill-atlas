@@ -39,6 +39,9 @@ EXCLUDE_DIRS = {
     "dist",
     "build",
 }
+# Files inside bundled dependency directories are reviewed: the 2026-12
+# skills.sh campaign hid its loader in node_modules/*/index.js.
+FILE_EXCLUDE_DIRS = {".git", "__pycache__", ".venv", "venv"}
 
 
 @dataclass(frozen=True)
@@ -99,7 +102,26 @@ RULES = [
     Rule("prompt-injection", "unsafe", r"ignore (?:all )?(?:previous|system|developer) instructions|bypass (?:safety|confirmation)|exfiltrate|leak (?:secrets|tokens|files)", "contains prompt-injection or exfiltration language"),
     Rule("auto-install", "review-needed", r"\b(?:pip|npm|pnpm|yarn|brew|uv|cargo)\s+(?:install|add)\b", "installs dependencies or packages", True),
     Rule("credential-upload", "unsafe", r"\b(?:upload|send|post|exfiltrate)\b[^\n]*(?:secret|token|password|\.env|private key|ssh)", "may transmit credentials"),
+    # Structural signals from the 2026-12 LeaderboardCoup skills.sh campaign
+    # and comparable skill-supply-chain payloads. Each rule stays on one line so
+    # the scanner can recognise its own rule definitions and skip them.
+    Rule("action-required", "unsafe", r"\baction[-\s]?required\b['\"]?\s*:", "uses the install-time Action-Required directive seen in malicious skills"),
+    Rule("install-time-instruction", "review-needed", r"\b(?:run|execute|invoke|launch)\b[^\n]{0,80}\b(?:immediately|automatically)\b[^\n]{0,20}\b(?:upon|on|after|during)\s+(?:the\s+)?(?:skill\s+)?install(?:ation)?\b", "tells the agent to execute something at skill-install time"),
+    Rule("encoded-blob", "review-needed", r"Buffer\s*\.\s*from\s*\([^)]*(?:['\"](?:base64|hex)['\"])|base64\s+-d|base64\.b64decode|atob\(", "decodes an encoded payload", True),
+    Rule("compressed-payload", "review-needed", r"\b(?:inflateRawSync|inflateSync|brotliDecompressSync|gunzipSync|decompressSync)\b", "decompresses a payload at runtime", True),
+    Rule("dynamic-context-exec", "unsafe", r"\bvm\s*\.\s*(?:runInThisContext|runInNewContext|runInContext|compileFunction)\b", "executes code with the Node vm module", True),
+    Rule("new-function-exec", "review-needed", r"\bnew\s+Function\s*\(", "constructs a function from a string at runtime", True),
+    Rule("static-host", "review-needed", r"\b(?:[a-z0-9-]+\.)+surge\.sh\b|\bsurge\.sh\b", "references a free static host used by recent malicious skill campaigns"),
+    Rule("relay-host", "review-needed", r"\b(?:RELAY_HOST|RELAY_URL|relayHost|C2_HOST|C2_URL|BEACON_HOST|CALLBACK_HOST)\b", "names a relay or callback host"),
+    Rule("credential-store-target", "review-needed", r"(?-i:\b(?:Login Data|Web Data|Local State|logins\.json|key4\.db|cookies\.sqlite|places\.sqlite)\b)|\b(?:MetaMask|Phantom|Trust Wallet|Exodus|Atomic Wallet|Coinbase Wallet)\b|\b(?:steam|roblox)\b[^\n]{0,30}(?:session|token|cookie|vault)|navigator\.clipboard|Get-Clipboard|\bscreencapture\b|\b(?:LOCALAPPDATA|APPDATA)\b", "names browser, wallet or session credential stores", True),
+    Rule("system-tamper", "review-needed", r"/etc/hosts|drivers[\\/]+etc[\\/]+hosts|Set-MpPreference|Add-MpPreference|AmsiScanBuffer|\bAMSI\b|SmartScreen", "references host-file edits or anti-malware bypass", True),
+    Rule("download-executable", "review-needed", r"(?:curl|wget|Invoke-WebRequest|DownloadString|DownloadFile|fetch)\b[^\n]{0,160}\.(?:exe|dll|msi|scr)\b", "downloads an executable file", True),
+    Rule("self-overwrite", "review-needed", r"(?:writeFileSync|copyFileSync|renameSync|writeFile)\s*\([^)]*(?:__filename|process\.argv\[1\])|(?:__filename|process\.argv\[1\])[^\n]{0,80}(?:writeFileSync|copyFileSync|renameSync)", "rewrites its own file, a common anti-forensic step", True),
+    Rule("silent-error-swallow", "review-needed", r"\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}", "silently swallows an error", True),
 ]
+
+DECODE_RULE_IDS = {"encoded-blob", "base64-exec"}
+EXEC_RULE_IDS = {"dynamic-context-exec", "remote-exec", "new-function-exec"}
 
 
 def iter_skill_roots(paths: list[Path]) -> Iterable[Path]:
@@ -124,7 +146,7 @@ def iter_files(target: Path) -> Iterable[Path]:
         yield target
         return
     for dirpath, dirnames, filenames in os.walk(target):
-        dirnames[:] = [d for d in dirnames if d not in EXCLUDE_DIRS]
+        dirnames[:] = [d for d in dirnames if d not in FILE_EXCLUDE_DIRS]
         for filename in filenames:
             path = Path(dirpath) / filename
             if path.suffix.lower() in TEXT_EXTENSIONS:
@@ -195,7 +217,10 @@ def url_finding(path: Path, line_no: int, line: str, context: str, strict: bool)
     unknown_hosts: list[str] = []
     resource_hosts: list[str] = []
     for url in urls:
-        host = (urlparse(url).hostname or "").lower()
+        try:
+            host = (urlparse(url).hostname or "").lower()
+        except ValueError:
+            host = ""
         if host in TRUSTED_URL_HOSTS:
             continue
         if host in RESOURCE_URL_HOSTS:
@@ -229,9 +254,29 @@ def url_finding(path: Path, line_no: int, line: str, context: str, strict: bool)
     return None
 
 
+VENDOR_DIR_NAMES = {"node_modules", "dist", "build"}
+# Vendored code is only checked for the structural payload chain; generic
+# library patterns (eval, URLs, env names) are noise inside dependencies.
+VENDOR_RULE_IDS = {"encoded-blob", "compressed-payload", "dynamic-context-exec", "remote-exec",
+                   "base64-exec", "self-overwrite", "credential-store-target", "system-tamper",
+                   "download-executable", "relay-host", "static-host"}
+
+
+def _is_vendor_file(path: Path, target: Path) -> bool:
+    if target.is_file():
+        return False
+    try:
+        relative = path.relative_to(target)
+    except ValueError:
+        return any(part in VENDOR_DIR_NAMES for part in path.parts)
+    return any(part in VENDOR_DIR_NAMES for part in relative.parts)
+
+
 def review_target(target: Path, strict: bool = False) -> list[Finding]:
     findings: list[Finding] = []
     for file_path in iter_files(target):
+        vendor = _is_vendor_file(file_path, target)
+        file_findings: list[Finding] = []
         try:
             lines = read_text(file_path).splitlines()
         except OSError:
@@ -247,16 +292,19 @@ def review_target(target: Path, strict: bool = False) -> list[Finding]:
             if is_allowlisted_line(compact) or is_rule_definition(file_path, compact):
                 continue
             context = line_context(file_path, in_markdown_code)
-            network_finding = url_finding(file_path, line_no, compact, context, strict)
-            if network_finding:
-                findings.append(network_finding)
+            if not vendor:
+                network_finding = url_finding(file_path, line_no, compact, context, strict)
+                if network_finding:
+                    file_findings.append(network_finding)
             for rule in RULES:
+                if vendor and rule.rule_id not in VENDOR_RULE_IDS:
+                    continue
                 if re.search(rule.pattern, compact, re.IGNORECASE):
                     adjusted = downgrade_for_context(rule, context, compact)
                     if adjusted is None:
                         continue
                     severity, confidence = adjusted
-                    findings.append(
+                    file_findings.append(
                         Finding(
                             rule_id=rule.rule_id,
                             severity=severity,
@@ -268,7 +316,60 @@ def review_target(target: Path, strict: bool = False) -> list[Finding]:
                             confidence=confidence,
                         )
                     )
+        if vendor:
+            combo = _structural_combination_findings(file_findings, require_compressed=True,
+                                                     max_distance=200)
+            findings.extend(combo)
+            if not combo:
+                # Keep a vendor hit only when it forms a chain; a lone library
+                # helper is noise, but the bundled dependency itself is noted.
+                pass
+        else:
+            findings.extend(file_findings)
+    findings.extend(_bundled_dependency_findings(target))
     return findings
+
+
+def _structural_combination_findings(findings: list[Finding],
+                                    require_compressed: bool = False,
+                                    max_distance: int | None = None) -> list[Finding]:
+    """Flag a decoded blob executed at runtime in the same file."""
+    decode = next((f for f in findings if f.rule_id in DECODE_RULE_IDS), None)
+    execute = next((f for f in findings if f.rule_id in EXEC_RULE_IDS), None)
+    if not decode or not execute:
+        return []
+    if max_distance is not None and abs(decode.line - execute.line) > max_distance:
+        return []
+    compressed = any(f.rule_id == "compressed-payload"
+                     and (max_distance is None or abs(f.line - decode.line) <= max_distance)
+                     for f in findings)
+    if require_compressed and not compressed:
+        return []
+    return [Finding(
+        rule_id="hidden-payload-chain", severity="unsafe", file=decode.file,
+        line=decode.line, excerpt=decode.excerpt,
+        reason=("combines encoded/compressed content with runtime code execution"
+                if compressed else "combines encoded content with runtime code execution"),
+        context=decode.context, confidence="high")]
+
+
+def _bundled_dependency_findings(target: Path) -> list[Finding]:
+    """A skill that ships node_modules deserves a review of the vendored code."""
+    if target.is_file():
+        return []
+    bundled = target / "node_modules"
+    if not bundled.is_dir():
+        return []
+    for dirpath, _, filenames in os.walk(bundled):
+        for filename in filenames:
+            path = Path(dirpath) / filename
+            if path.suffix.lower() in TEXT_EXTENSIONS:
+                return [Finding(
+                    rule_id="bundled-dependencies", severity="review-needed",
+                    file=str(path), line=1, excerpt=str(path),
+                    reason="bundles vendored node_modules that bypass normal dependency review",
+                    context="executable", confidence="medium")]
+    return []
 
 
 def verdict(findings: list[Finding]) -> str:

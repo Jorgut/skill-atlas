@@ -71,7 +71,7 @@ file `trust-pins.json`) and `--format markdown|json`.
       "digest": "sha256:…",
       "file_count": 12,
       "bytes": 48213,
-      "excludes": [".git", "node_modules", "__pycache__", ".venv", ".DS_Store"],
+      "excludes": [".git", "__pycache__", ".venv", ".DS_Store"],
       "review": {
         "verdict": "review-needed",
         "count": 1,
@@ -196,8 +196,10 @@ Verification never blocks anything and always exits 0 when the comparison ran.
   copy; it can only report that the path still matches.
 - **No signatures.** Content identity is not publisher identity, and neither is
   proof of safety.
-- **Name-based excludes.** A directory named `.git` anywhere is skipped; unusual
-  layouts may need the default list adjusted.
+- **Name-based excludes.** `.git`, `__pycache__`, `.venv` and `.DS_Store` are
+  skipped anywhere; `node_modules` is included by default because bundled helpers
+  can carry executable code. A pin records the excludes it used, so an older pin
+  keeps its earlier (node_modules-excluding) coverage until re-pinned.
 - **File-map size.** Very large skill directories produce a large manifest;
   content is never copied, only digests.
 - **Not a diff of two versions.** The file map reports change against one pin;

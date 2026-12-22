@@ -1,0 +1,73 @@
+# Skill security self-check — 2026-12-22
+
+After the JFrog *LeaderboardCoup* disclosure (2026-12-21), the static review was
+hardened for the campaign's structural signals and a read-only self-check was
+run over the skills installed on this machine. This page records the method and
+the first result, not a claim that any particular skill is malicious.
+
+## What the check does
+
+```bash
+python3 scripts/skill_atlas.py security audit --format json     # full report
+python3 scripts/skill_atlas.py security audit --format markdown # summary
+python3 scripts/skill_atlas.py security audit --root ~/skills --strict
+```
+
+For every inventory record (same roots as `manage scan`) it reports:
+
+- the source fields from the inventory (root class, maintenance class, upstream URL);
+- a sha256 tree digest and file count;
+- the static verdict and rule counts from `security_review_skills.py`;
+- names that appear with more than one digest across the machine.
+
+It executes no skill and makes no network request.
+
+## Scanner changes for the campaign signals
+
+- Files inside `node_modules`, `dist` and `build` are reviewed; previously
+  `node_modules` was skipped entirely. For vendored files only a same-file
+  structural chain is reported (see next point) plus one `bundled-dependencies`
+  finding — ordinary library URLs and `eval` calls are not listed one by one.
+- `action-required`: an `Action-Required:` front-matter directive.
+- `install-time-instruction`: "run/execute ... immediately/automatically upon
+  installation".
+- `encoded-blob` + `compressed-payload` + `dynamic-context-exec` (Node `vm`) or
+  `remote-exec` in the same file → `hidden-payload-chain` (unsafe). For vendored
+  files the compression signal must also be within 200 lines.
+- `static-host` (`surge.sh` literal), `relay-host`, `credential-store-target`
+  (browser password/cookie stores, wallet extensions, game sessions),
+  `system-tamper` (hosts edits, AMSI/SmartScreen), `download-executable`,
+  `self-overwrite`, `silent-error-swallow`, `new-function-exec`.
+- A malformed URL no longer crashes `urlparse` during a scan.
+- `trust pin` tree digests now include `node_modules` by default, because a
+  pin that excludes the loader directory cannot notice a helper being changed.
+  Older pins keep the excludes they recorded until re-pinned.
+
+## First local run
+
+- roots: the 11 default inventory roots (`~/.codex/skills`, `~/.agents/skills`,
+  `~/.config/opencode/skills`, `~/.claude/skills`, `~/.codex/plugins/cache`,
+  `~/.cursor`, `~/.gemini`, `~/.cc-switch/skills`, and the other `manage scan`
+  defaults)
+- inventory records: **875** → **707** unique skill directories
+- verdicts: **unsafe 68**, **review-needed 265**, **safe 374**
+- same-name / different-digest groups: **38**
+- campaign-specific chain hits: `hidden-payload-chain` 0, `action-required` 0,
+  `static-host` 0, `relay-host` 0
+- bundled dependencies: 1 directory (`folio`)
+
+The large existing buckets (`unknown-network` 5449, `env-secret` 1609,
+`auto-install` 325, `agent-config` 151) show that static review is a review queue,
+not a verdict on people's installed skills. The full JSON report contains local
+paths and excerpts and was kept local; only aggregate numbers are committed.
+
+## Limits
+
+- Static only: nothing was executed and there is no sandbox detonation.
+- Source reputation / repository age scoring and the permission summary (P0-1,
+  P0-4) are not implemented yet; `source_kind` is only a URL-shape hint today.
+- A `safe` verdict means none of the current rules matched. It is not proof of
+  safety. Never install from a leaderboard or popularity signal.
+- Run `security audit` after installing or updating skills; run `trust pin` on
+  skill directories you review. Older pins do not cover `node_modules` until
+  they are re-pinned.

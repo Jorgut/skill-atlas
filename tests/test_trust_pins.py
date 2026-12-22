@@ -65,13 +65,15 @@ class TrustPinTests(unittest.TestCase):
         self.assertIn("SKILL.md", result["removed"])
         self.assertIn("run.py", result["modified"])
 
-    def test_git_and_cache_directories_are_excluded(self):
+    def test_git_and_cache_directories_are_excluded_but_node_modules_is_pinned(self):
         for name in (".git", "node_modules", "__pycache__"):
             directory = self.skill / name
             directory.mkdir()
             (directory / "junk.bin").write_text("junk")
         result = self.pin()
-        self.assertEqual(result["file_count"], 3)
+        self.assertEqual(result["file_count"], 4)
+        (self.skill / "node_modules" / "junk.bin").write_text("changed")
+        self.assertEqual(self.verify(id="demo-skill")["status"], "changed")
 
     def test_repin_updates_digest_and_keeps_one_entry(self):
         first = self.pin()
