@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 import security_review_skills
+import trust_signature
 
 SCHEMA_VERSION = 1
 ALGORITHM = "sha256-tree-v1"
@@ -42,6 +43,14 @@ def _state_file(state_dir: str | None) -> Path:
     if state_dir:
         return Path(state_dir).expanduser().resolve() / "trust-pins.json"
     return DEFAULT_STATE
+
+
+def _provenance_from_args(args: argparse.Namespace) -> tuple[str | None, str | None]:
+    try:
+        return (trust_signature.normalize_commit(getattr(args, "commit", None)),
+                trust_signature.normalize_tag(getattr(args, "tag", None)))
+    except ValueError as exc:
+        raise TrustError(str(exc)) from exc
 
 
 def _load(path: Path) -> dict[str, Any]:
@@ -220,6 +229,7 @@ def pin(args: argparse.Namespace) -> dict[str, Any]:
     if not PIN_ID.fullmatch(identifier):
         raise TrustError("Pin id must use 1-64 letters, numbers, dots, dashes or underscores")
     snapshot = tree_snapshot(root, DEFAULT_EXCLUDES)
+    commit, tag = _provenance_from_args(args)
     target = _state_file(getattr(args, "state_dir", None))
     data = _load(target)
     previous = data["pins"].get(identifier)
@@ -237,6 +247,8 @@ def pin(args: argparse.Namespace) -> dict[str, Any]:
         "review": review_summary(root, DEFAULT_EXCLUDES),
         **snapshot,
     }
+    if commit or tag:
+        entry["provenance"] = {"commit": commit, "tag": tag}
     data["pins"][identifier] = entry
     _save(target, data)
     return {
@@ -346,12 +358,20 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
     if isinstance(entry.get("review"), dict):
         review = _review_diff(entry["review"], review_summary(root, tuple(entry.get("excludes") or DEFAULT_EXCLUDES)))
     approval = approval_view(entry, same, review)
+    stored = entry.get("provenance") if isinstance(entry.get("provenance"), dict) else {}
+    try:
+        provenance = trust_signature.inspect(root, stored.get("commit"), stored.get("tag"))
+    except ValueError:
+        provenance = {"recorded_commit": stored.get("commit"), "recorded_tag": stored.get("tag"),
+                      "signature": {"status": "unknown", "signer": None,
+                                    "notes": "Recorded provenance value is invalid"}}
     return {
         **base,
         "status": "intact" if same else "changed",
         "review": review,
         "approval": approval,
         "admission": admission_view(entry, current["digest"], approval["status"]),
+        "provenance": provenance,
         "current_digest": current["digest"],
         "current_version": _detected_version(root),
         "counts": {"added": len(added), "removed": len(removed), "modified": len(modified)},
@@ -395,6 +415,9 @@ def approve(args: argparse.Namespace) -> dict[str, Any]:
     entry["approved_at"] = _now()
     entry["revoked_at"] = None
     entry["revoked_reason"] = None
+    commit, tag = _provenance_from_args(args)
+    if commit or tag:
+        entry["provenance"] = {"commit": commit, "tag": tag}
     data["pins"][identifier] = entry
     _save(target, data)
     return {"status": "approved", "id": identifier, "pin_file": str(target),
@@ -544,6 +567,14 @@ def emit_markdown(action: str, result: dict[str, Any]) -> None:
         if approval.get("reason"):
             line += f" — {approval['reason']}"
         print(line)
+    provenance = result.get("provenance") or {}
+    signature = provenance.get("signature") or {}
+    if provenance:
+        print(f"- provenance: commit={provenance.get('recorded_commit')} "
+              f"tag={provenance.get('recorded_tag')} "
+              f"head={provenance.get('local_head')} "
+              f"commit_matches_head={provenance.get('commit_matches_head')}")
+        print(f"- signature: {signature.get('status')} signer={signature.get('signer')}")
     admission = result.get("admission") or {}
     if admission:
         line = f"- admission: {admission['status']}"
@@ -579,6 +610,8 @@ def add_pin_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--id", help="Pin id (default: directory name).")
     parser.add_argument("--uri", help="Optional source URI recorded with the pin.")
     parser.add_argument("--version", help="Optional version (default: skill.json version).")
+    parser.add_argument("--commit", help="Optional reviewed Git commit (7-40 hex).")
+    parser.add_argument("--tag", help="Optional reviewed Git tag.")
     add_state_arguments(parser)
 
 
@@ -600,6 +633,8 @@ def add_revoke_arguments(parser: argparse.ArgumentParser) -> None:
 
 def add_approve_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--id", required=True)
+    parser.add_argument("--commit", help="Optional reviewed Git commit (7-40 hex).")
+    parser.add_argument("--tag", help="Optional reviewed Git tag.")
     add_state_arguments(parser)
 
 
