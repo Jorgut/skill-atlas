@@ -172,6 +172,8 @@ def audit(roots: list[str] | None = None, strict: bool = False,
         findings = review.review_target(path, strict=strict)
         snapshot = trust_pins.tree_snapshot(path, trust_pins.DEFAULT_EXCLUDES)
         counts = Counter(finding.rule_id for finding in findings)
+        unsafe_counts = Counter(finding.rule_id for finding in findings
+                                 if finding.severity == "unsafe")
         rule_counts.update(counts)
         verdict = review.verdict(findings)
         verdicts[verdict] += 1
@@ -209,7 +211,9 @@ def audit(roots: list[str] | None = None, strict: bool = False,
             "verdict": verdict,
             "finding_count": len(findings),
             "rules": dict(counts.most_common()),
-            "findings": [finding.__dict__ for finding in findings[:50]],
+            "unsafe_rules": dict(unsafe_counts.most_common()),
+            "findings": [finding.__dict__ for finding in sorted(
+                findings, key=lambda item: {"unsafe": 0, "review-needed": 1, "safe": 2}.get(item.severity, 3))[:50]],
             "truncated_findings": max(0, len(findings) - 50),
         })
     by_name: dict[str, list[dict]] = defaultdict(list)
@@ -239,6 +243,10 @@ def audit(roots: list[str] | None = None, strict: bool = False,
                (entry.get("permission_declaration", {}).get("mismatches") or {}).items()
                if key.startswith("undeclared_")))
     type_counts = Counter(kind for entry in entries for kind in entry["source"]["types"])
+    unique_digest_verdicts = {}
+    for entry in entries:
+        unique_digest_verdicts.setdefault(entry["digest"], entry["verdict"])
+    digest_verdict_counts = Counter(unique_digest_verdicts.values())
     previous_snapshot, snapshot_target = _load_snapshot(snapshot_path)
     changes = _change_report(entries, previous_snapshot, snapshot_target)
     if record_sources or save_snapshot:
@@ -252,6 +260,8 @@ def audit(roots: list[str] | None = None, strict: bool = False,
         "unique_skill_directories": len(entries),
         "summary": {
             "verdicts": {key: verdicts.get(key, 0) for key in ("unsafe", "review-needed", "safe")},
+            "unique_digest_verdicts": {key: digest_verdict_counts.get(key, 0)
+                                       for key in ("unsafe", "review-needed", "safe")},
             "top_rules": [[key, value] for key, value in rule_counts.most_common(20)],
             "name_collisions": collisions,
             "source_flags": dict(flag_counts.most_common()),
@@ -284,6 +294,9 @@ def render_markdown(report: dict, limit: int = 15) -> str:
              f"- inventory records: {report['records']} "
              f"({report['unique_skill_directories']} unique directories)",
              f"- verdicts: {summary['verdicts']}"]
+    unique = summary.get("unique_digest_verdicts")
+    if unique:
+        lines.append(f"- unique digest verdicts: {unique}")
     origins = summary.get("origin_counts") or {}
     if origins:
         lines.append("- origins: " + ", ".join(f"{key} {value}" for key, value in origins.items()))
@@ -311,6 +324,10 @@ def render_markdown(report: dict, limit: int = 15) -> str:
             rules = ", ".join(f"{name} x{count}" for name, count in list(entry["rules"].items())[:4])
             lines.append(f"- {entry['name']} — `{entry['directory']}`")
             lines.append(f"  - {entry['verdict']} ({entry['finding_count']} findings): {rules}")
+            unsafe = entry.get("unsafe_rules") or {}
+            if unsafe:
+                lines.append("  - unsafe rules: " + ", ".join(
+                    f"{name} x{count}" for name, count in list(unsafe.items())[:4]))
         extra = len(flagged) - limit
         if extra > 0:
             lines.append(f"- ... {extra} more")
