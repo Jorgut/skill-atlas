@@ -1,7 +1,7 @@
 # Iteration log
 
 Last updated: 2026-12-22
-Current release: **0.43.0-beta**
+Current release: **0.44.0-beta**
 Source checkout: `/Users/aj/Jorgut-skills/skill-atlas`
 Deployment copy: `~/.cc-switch/skills/skill-atlas`
 
@@ -63,6 +63,7 @@ open.
 | 0.41.0 | #130 | Explicit Docker sandbox trial pilot: `security sandbox plan` / `run`, network none, read-only candidate, tmpfs work, limits, local stdout/stderr record; Codex E2E evidence doc #129 | First real harmless trial passed (exit 0; network and candidate write blocked); not a VM, no syscall tracing, not proof of safety |
 | 0.42.0 | #132 | Optional `--trace` syscall observation in the sandbox trial: strace wrapper, separate trace channel + summary, observer Dockerfile; first trace run showed connect to 1.1.1.1:80 = ENETUNREACH | Partial evidence only: selected syscalls, no packet capture, strace detectable, not proof of safety |
 | 0.43.0 | #134 | First-pass triage of the 61 unsafe verdicts (44 distinct digests); audit exposes `unsafe_rules`, `unique_digest_verdicts`, and sorts top-50 findings unsafe-first | 15 sampled candidates: 13 likely FP/benign context, 2 context-dependent; no malicious intent established; triage is not a prevalence estimate |
+| 0.44.0 | #136 | Precision fixes for five unsafe rules (destructive-rm flag parser; Markdown context downgrades for credential-upload/remote-exec/prompt-injection/secret-path); sandbox demo no longer a counted skill | Re-audit on 700 shared dirs: unsafe 61→24, review-needed 272→310, safe 374→376, 0 safe→unsafe. Precision improvement, not a safety clearance |
 
 
 ## Version note (2026-12-07)
