@@ -513,6 +513,27 @@ python3 <skill-root>/scripts/skill_atlas.py quarantine reject --name NAME --reas
 
 `add` copies the candidate into `~/.local/share/skill-atlas/quarantine/<name>/` and runs the static review; it downloads nothing. `approve` re-checks the digest (changes since review are refused), refuses an `unsafe` verdict, needs both `--confirm` and `--by`, needs `--accept-review` for a `review-needed` verdict, and refuses to overwrite an existing destination. `reject` deletes the pending copy. Only after `approve` does the directory move into the destination skill root; no agent should install from the network directly.
 
+
+### IOC feed
+
+Import a locally downloaded IOC list (JSON or CSV) to match skill names, file
+basenames, sha256 file hashes and network hosts:
+
+```bash
+python3 <skill-root>/scripts/skill_atlas.py security ioc import --file /path/to/ioc.csv
+python3 <skill-root>/scripts/skill_atlas.py security ioc list
+python3 <skill-root>/scripts/skill_atlas.py security audit --format json   # includes ioc matches
+```
+
+CSV accepts a `type,value` header (types `sha256`, `domain`, `filename`,
+`skill_name`, `url`) or type-named columns; JSON accepts an `indicators` list
+or a type-to-list object. Import merges into
+`~/.local/share/skill-atlas/ioc-feed.json`; `--replace` starts a fresh feed and
+`--state` selects another path. An audit entry gets `ioc.status` plus
+`ioc.matches`; the summary has `ioc.hit_entries` and `ioc.hit_names`. Importing
+reads only the local file; nothing is uploaded and no network request is made.
+An IOC hit is a strong review prompt, not proof by itself.
+
 Optional OpenCode legacy manager commands:
 
 ```bash

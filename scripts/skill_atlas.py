@@ -24,6 +24,7 @@ import start_guide
 import task_lease
 import trust_pins
 import security_diff
+import security_ioc
 import security_selfcheck
 import quarantine
 import outcomes
@@ -1188,7 +1189,36 @@ def add_trust_commands(subparsers: argparse._SubParsersAction) -> None:
 
 
 
+def handle_security_ioc(args: argparse.Namespace) -> None:
+    try:
+        if args.ioc_action == "import":
+            result = security_ioc.import_file(args.file, args.state, args.replace, args.source)
+        else:
+            result = security_ioc.list_feed(args.state)
+    except ValueError as exc:
+        print(f"Skill Atlas security ioc refused: {exc}", file=sys.stderr)
+        raise SystemExit(2) from None
+    if getattr(args, "format", None) == "json":
+        json_print(result)
+        return
+    if args.ioc_action == "import":
+        print(f"# IOC import: {result['status']}")
+        print(f"- added: {result['added']} of {result['incoming']} (total {result['total']})")
+        print(f"- state: `{result['state']}`")
+        print(f"- counts: {result['counts']}")
+        print(f"- note: {result['notes']}")
+    else:
+        print("# IOC feed")
+        print(f"- state: `{result['state']}`")
+        print(f"- indicators: {result['count']} {result['counts']}")
+        print(f"- updated: {result.get('updated_at')}")
+        print(f"- note: {result['notes']}")
+
+
 def handle_security(args: argparse.Namespace) -> None:
+    if getattr(args, "action", None) == "ioc":
+        handle_security_ioc(args)
+        return
     if getattr(args, "action", None) == "diff":
         try:
             result = security_diff.compare(args.old, args.new, strict=args.strict)
@@ -1202,7 +1232,8 @@ def handle_security(args: argparse.Namespace) -> None:
         return
     report = security_selfcheck.audit(args.root or None, strict=args.strict,
                                       registry=getattr(args, "registry", None),
-                                      record_sources=getattr(args, "record_sources", False))
+                                      record_sources=getattr(args, "record_sources", False),
+                                      ioc_state=getattr(args, "ioc_state", None))
     if args.format == "json":
         json_print(report)
     else:
@@ -1221,6 +1252,7 @@ def add_security_commands(subparsers: argparse._SubParsersAction) -> None:
     audit.add_argument("--registry", help="Source registry JSON path (default: ~/.local/share/skill-atlas/source-registry.json).")
     audit.add_argument("--record-sources", action="store_true",
                        help="Record first-seen data in the local source registry.")
+    audit.add_argument("--ioc-state", help="IOC feed state path (default: ~/.local/share/skill-atlas/ioc-feed.json).")
     audit.add_argument("--format", choices=("markdown", "json"), default="markdown")
     audit.set_defaults(handler=handle_security)
     diff = actions.add_parser(
@@ -1230,6 +1262,19 @@ def add_security_commands(subparsers: argparse._SubParsersAction) -> None:
     diff.add_argument("--strict", action="store_true")
     diff.add_argument("--format", choices=("markdown", "json"), default="markdown")
     diff.set_defaults(handler=handle_security)
+    ioc = actions.add_parser("ioc", help="Import and list a local IOC feed.")
+    ioc_actions = ioc.add_subparsers(dest="ioc_action", required=True)
+    imp = ioc_actions.add_parser("import", help="Merge indicators from a local JSON or CSV file.")
+    imp.add_argument("--file", required=True)
+    imp.add_argument("--state", help="IOC feed state path.")
+    imp.add_argument("--replace", action="store_true", help="Replace the feed instead of merging.")
+    imp.add_argument("--source", help="Optional source label for this import.")
+    imp.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    imp.set_defaults(handler=handle_security)
+    listing = ioc_actions.add_parser("list", help="List the imported IOC feed.")
+    listing.add_argument("--state")
+    listing.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    listing.set_defaults(handler=handle_security)
 
 def handle_quarantine(args: argparse.Namespace) -> None:
     try:
