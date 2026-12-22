@@ -57,9 +57,9 @@ Skill Atlas 还回答第二个问题：*这个 Skill 能不能信，审过之后
 
 **边界。** 信任层默认静态：不运行 Skill 代码，也不阻止宿主加载另一个目录。`safe` 不是安全证明，`review-needed` 表示需要人看，`unsafe` 不应离开隔离区。可选的[宿主 hook guard](docs/host-hook-guard.md) 概念验证在安装宿主 hook 后可拒绝写入技能根目录的常见写操作；它默认不安装，也不是完整的强制边界。可选的 [Docker 沙箱试验](docs/sandbox-trial.md) 试点会对只读候选在一次性容器里执行一条显式命令；它不是自动行为，干净结果也不是安全证明。参见[安全自查](docs/security-self-check-2026-12-22.md)、[trust pins](docs/trust-pins.md)、[隔离区](docs/cli-reference.md#quarantine)、[匿名信誉共享](docs/reputation-sharing.md)和[权限围栏](docs/permission-fence.md)。
 
-## 0.46.0-beta 主要更新
+## 0.47.0-beta 主要更新
 
-0.26–0.46 这条 beta 线为环境图谱补上了本地「技能信任层」：
+0.26–0.47 这条 beta 线为环境图谱补上了本地「技能信任层」：
 
 - **0.26** — 面向 campaign 结构信号的红旗扫描器（安装期指令、编码/压缩执行链、捆绑加载器）、`security audit` 自查、`trust pin` digest 覆盖 `node_modules`
 - **0.27** — 来源账本（first seen、来源 flags、owners）与静态权限单
@@ -80,6 +80,7 @@ Skill Atlas 还回答第二个问题：*这个 Skill 能不能信，审过之后
 - **0.44** — 五条高噪规则精确化；重跑 unsafe 61 → 24（同目录）
 - **0.45** — 第三轮精确化：fixture/build 清理/guidance 语境；重跑 unsafe 24 → 7
 - **0.46** — 普通用户向 `security explain` 安全结论卡片（en/zh）
+- **0.47** — 远程引用 pin：为命名 HTTPS URL 记录内容哈希并检测变化
 
 完整自查：[docs/security-self-check-2026-12-22.md](docs/security-self-check-2026-12-22.md)。逐步历史：[docs/ITERATION_LOG.md](docs/ITERATION_LOG.md)。
 
@@ -658,7 +659,7 @@ python3 -m unittest discover -s tests -v
 
 ## 状态
 
-Skill Atlas 当前为 `0.46.0-beta`。在稳定版发布前，接口和平台适配器可能发生变化。
+Skill Atlas 当前为 `0.47.0-beta`。在稳定版发布前，接口和平台适配器可能发生变化。
 
 ## 版权与许可证
 
