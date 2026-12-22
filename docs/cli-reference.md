@@ -138,8 +138,30 @@ python3 <skill-root>/scripts/skill_atlas.py security diff \
 `new_credential_rules`). Its `verdict` is `blocked` for a new unsafe finding,
 `review-required` for new findings, permission expansion or binary changes,
 otherwise `clean`. It never applies anything: `confirmation_required` is always
-true and `applied` false. Show the diff and get explicit human confirmation
+true and `applied` false.  Show the diff and get explicit human confirmation
 before replacing any installed skill.
+
+## Quarantine
+
+Stage a candidate skill in a local quarantine directory and move it into a
+destination skill root only after explicit confirmation:
+
+```bash
+python3 <skill-root>/scripts/skill_atlas.py quarantine add --source /path/to/candidate
+python3 <skill-root>/scripts/skill_atlas.py quarantine list
+python3 <skill-root>/scripts/skill_atlas.py quarantine show --name NAME
+python3 <skill-root>/scripts/skill_atlas.py quarantine approve --name NAME \
+  --dest ~/.agents/skills --by "Your Name" --confirm
+python3 <skill-root>/scripts/skill_atlas.py quarantine reject --name NAME --reason "..."
+```
+
+`add` copies the candidate into `~/.local/share/skill-atlas/quarantine/<name>/`
+(override with `--root`), stores its tree digest and runs the static review. It
+does not download anything and does not touch a skill root. `approve` re-checks
+the digest and refuses changed content, an `unsafe` verdict, a missing
+`--confirm` or `--by`, and an existing destination; `review-needed` needs
+`--accept-review`. `reject` removes the pending copy. The manifest is
+`quarantine.json` inside the quarantine root.
 
 ## Local project root audit
 
