@@ -113,7 +113,8 @@ RULES = [
     Rule("new-function-exec", "review-needed", r"\bnew\s+Function\s*\(", "constructs a function from a string at runtime", True),
     Rule("static-host", "review-needed", r"\b(?:[a-z0-9-]+\.)+surge\.sh\b|\bsurge\.sh\b", "references a free static host used by recent malicious skill campaigns"),
     Rule("relay-host", "review-needed", r"\b(?:RELAY_HOST|RELAY_URL|relayHost|C2_HOST|C2_URL|BEACON_HOST|CALLBACK_HOST)\b", "names a relay or callback host"),
-    Rule("credential-store-target", "review-needed", r"(?-i:\b(?:Login Data|Web Data|Local State|logins\.json|key4\.db|cookies\.sqlite|places\.sqlite)\b)|\b(?:MetaMask|Phantom|Trust Wallet|Exodus|Atomic Wallet|Coinbase Wallet)\b|\b(?:steam|roblox)\b[^\n]{0,30}(?:session|token|cookie|vault)|navigator\.clipboard|Get-Clipboard|\bscreencapture\b|\b(?:LOCALAPPDATA|APPDATA)\b", "names browser, wallet or session credential stores", True),
+    Rule("credential-store-target", "review-needed", r"(?-i:\b(?:Login Data|Web Data|Local State|logins\.json|key4\.db|cookies\.sqlite|places\.sqlite)\b)|\b(?:MetaMask|Phantom|Trust Wallet|Exodus|Atomic Wallet|Coinbase Wallet)\b|\b(?:steam|roblox)\b[^\n]{0,30}(?:session|token|cookie|vault)", "names browser, wallet or session credential stores", True),
+    Rule("screen-or-clipboard-access", "review-needed", r"navigator\.clipboard|Get-Clipboard|\bscreencapture\b|\bscreenCapture\b", "reads the screen or clipboard", True),
     Rule("system-tamper", "review-needed", r"/etc/hosts|drivers[\\/]+etc[\\/]+hosts|Set-MpPreference|Add-MpPreference|AmsiScanBuffer|\bAMSI\b|SmartScreen", "references host-file edits or anti-malware bypass", True),
     Rule("download-executable", "review-needed", r"(?:curl|wget|Invoke-WebRequest|DownloadString|DownloadFile|fetch)\b[^\n]{0,160}\.(?:exe|dll|msi|scr)\b", "downloads an executable file", True),
     Rule("self-overwrite", "review-needed", r"(?:writeFileSync|copyFileSync|renameSync|writeFile)\s*\([^)]*(?:__filename|process\.argv\[1\])|(?:__filename|process\.argv\[1\])[^\n]{0,80}(?:writeFileSync|copyFileSync|renameSync)", "rewrites its own file, a common anti-forensic step", True),
@@ -259,6 +260,7 @@ VENDOR_DIR_NAMES = {"node_modules", "dist", "build"}
 # library patterns (eval, URLs, env names) are noise inside dependencies.
 VENDOR_RULE_IDS = {"encoded-blob", "compressed-payload", "dynamic-context-exec", "remote-exec",
                    "base64-exec", "self-overwrite", "credential-store-target", "system-tamper",
+                   "screen-or-clipboard-access",
                    "download-executable", "relay-host", "static-host"}
 
 

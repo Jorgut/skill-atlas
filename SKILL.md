@@ -473,6 +473,7 @@ Static security review looks for:
 - encoded or compressed payloads (`Buffer.from(..., "base64")`, `inflateRawSync`, `vm.runInThisContext`, `eval`) — a lone `base64-exec` is review-needed; the chain is unsafe
 - bundled `node_modules` and the structural chain that combines decoding with dynamic execution
 - credential targets: browser password/cookie stores, wallet extensions, Steam/Roblox sessions
+- screen or clipboard access: `screencapture`, `navigator.clipboard` → `screen-or-clipboard-access` (review-needed capability, not a credential store)
 - anti-forensic or bypass strings: self-overwriting files, hosts edits, AMSI/SmartScreen/Defender references
 - free static hosts and relay/callback constants (for example a literal `surge.sh` host) <!-- security-review: allow -->
 

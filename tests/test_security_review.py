@@ -88,6 +88,13 @@ class SecurityReviewTests(unittest.TestCase):
                          "download-executable", "self-overwrite"):
             self.assertIn(expected, ids)
 
+    def test_screen_capture_is_not_a_credential_store(self):
+        self.write("run.sh", "screencapture -x output.png\n")
+        findings = review.review_target(self.skill)
+        ids = self.ids(findings)
+        self.assertIn("screen-or-clipboard-access", ids)
+        self.assertNotIn("credential-store-target", ids)
+
     def test_invalid_ipv6_url_does_not_crash(self):
         self.write("notes.md", "See http://[oops and more\n")
         self.assertIsInstance(review.review_target(self.skill), list)
