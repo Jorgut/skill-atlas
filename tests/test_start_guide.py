@@ -17,9 +17,10 @@ class StartGuideTests(unittest.TestCase):
     def test_guide_has_quickstart_and_links(self):
         guide = start_guide.guide()
         self.assertEqual(guide["version"], json.loads((ROOT / "skill.json").read_text())["version"])
-        self.assertEqual(len(guide["quickstart"]), 5)
+        self.assertEqual(len(guide["quickstart"]), 6)
         self.assertTrue(any("agents scan" in item["command"] for item in guide["quickstart"]))
         self.assertTrue(any("sync setup" in item["command"] for item in guide["quickstart"]))
+        self.assertTrue(any("security explain" in item["command"] for item in guide["quickstart"]))
         self.assertTrue(all(item["doc"].startswith("https://github.com/Jorgut/skill-atlas") for item in guide["workflows"]))
 
     def test_markdown_output(self):

@@ -45,6 +45,7 @@ Skill Atlas also answers a second question: *can this skill be trusted, and has 
 | Step | Command or artifact |
 |---|---|
 | Review a candidate | `python3 scripts/security_review_skills.py --path DIR --strict` — structural signals for install-time directives, decode-to-exec chains, credential stores, bundled loaders |
+| Explain to a non-technical user | `security explain --path DIR --lang zh` — plain-language card: what it may do, what to do, and a default decision (`do-not-install` / `ask-someone` / `no-obvious-problem`); technical details are opt-in |
 | Inspect capabilities | `security permissions --path DIR` — network hosts, paths, commands; compares an optional `permissions.json` declaration |
 | Stage before it enters a skill root | `quarantine add` → `show` → `approve --confirm`; `unsafe` cannot leave, `review-needed` needs `--accept-review` |
 | Compare an update | `security diff --old DIR --new DIR` — file, finding and permission deltas |
@@ -54,6 +55,8 @@ Skill Atlas also answers a second question: *can this skill be trusted, and has 
 | See what is new | `security audit --changes` — new, changed and removed skill directories since the last local snapshot |
 
 `python3 scripts/skill_atlas.py security audit --format json` runs the inventory-wide self-check: verification and source flags, origin (`codex-system`, `vendor-import`, `plugin-cache`, `loadable`, `other`), tree digests, static findings, the permission sheet and declarations, IOC and reputation matches. `--record-sources` also saves the baseline snapshot.
+
+For a person who does not read code, `security explain` turns one skill's static review into everyday language and a default action. It never claims a guarantee; the raw rule ids and line numbers stay behind `--details` for the expert handoff. See [Security explain](docs/security-explain.md).
 
 **Limits.** The trust layer is static by default: it runs no skill code and does not block a host from loading another directory. A `safe` verdict is not proof of safety, `review-needed` means a person should look, and `unsafe` should not leave quarantine. An optional [host hook guard](docs/host-hook-guard.md) proof of concept can deny common writes into skill roots when a host hook is installed; it is not installed by default and is not a complete enforcement boundary. An opt-in [Docker sandbox trial](docs/sandbox-trial.md) pilot can run one explicit command against a read-only candidate in a disposable container; it is not automatic and a clean trial is not proof of safety. See [the security self-check](docs/security-self-check-2026-12-22.md), [trust pins](docs/trust-pins.md), [quarantine](docs/cli-reference.md#quarantine), [reputation sharing](docs/reputation-sharing.md) and [permission fence](docs/permission-fence.md).
 
