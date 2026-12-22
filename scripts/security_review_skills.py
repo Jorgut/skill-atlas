@@ -95,7 +95,7 @@ RULES = [
     Rule("sudo", "review-needed", r"\bsudo\b", "requests elevated privileges", True),
     Rule("curl-pipe-shell", "unsafe", r"\b(?:curl|wget)\b[^\n|;]*(?:\||;)\s*(?:sh|bash|zsh|python|python3|node)\b", "pipes remote content into an interpreter", True),
     Rule("remote-exec", "unsafe", r"\beval\s*\(|(?:^|[^.\w])exec\s*\(|\b(?:python|python3|node|ruby|perl)\s+-e\b", "uses dynamic execution", True),
-    Rule("base64-exec", "unsafe", r"base64\s+-d|base64\.b64decode|atob\(", "may decode hidden payloads", True),
+    Rule("base64-exec", "review-needed", r"base64\s+-d|base64\.b64decode|atob\(", "decodes an encoded payload; dangerous only together with runtime execution", True),
     Rule("profile-persistence", "review-needed", r"\.(?:zshrc|bashrc|bash_profile|profile|config/fish/config\.fish)\b", "modifies or references shell startup files"),
     Rule("agent-config", "review-needed", r"\.(?:codex|claude|config/opencode|cursor|gemini)/(?:config|settings|mcp|servers)", "references agent configuration or MCP setup"),
     Rule("broad-home-write", "review-needed", r"\b(?:chmod|chown)\s+[^\n]*(?:777|666|recursive|-R)|\bmv\s+[^\n]*(?:~|/Users/)", "may broadly alter home files or permissions", True),

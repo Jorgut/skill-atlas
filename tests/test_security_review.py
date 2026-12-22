@@ -58,6 +58,12 @@ class SecurityReviewTests(unittest.TestCase):
         findings = review.review_target(self.skill)
         self.assertIn("install-time-instruction", self.ids(findings))
 
+    def test_base64_decode_alone_is_review_needed(self):
+        self.write("decode.py", "import base64\nraw = base64.b64decode('aGVsbG8=')\n")
+        findings = review.review_target(self.skill)
+        self.assertIn("base64-exec", self.ids(findings))
+        self.assertEqual(review.verdict(findings), "review-needed")
+
     def test_vendor_without_compression_is_not_a_payload_chain(self):
         self.write("node_modules/helper/index.js",
                    "const d = Buffer.from('AAAA', 'base64');\neval(d.toString());\n")
