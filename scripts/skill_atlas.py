@@ -26,6 +26,7 @@ import trust_pins
 import security_diff
 import security_ioc
 import security_permissions
+import security_plain
 import security_reputation
 import security_review_skills
 import security_selfcheck
@@ -1313,6 +1314,17 @@ def handle_security(args: argparse.Namespace) -> None:
         else:
             print(security_diff.render_markdown(result))
         return
+    if getattr(args, "action", None) == "explain":
+        try:
+            card = security_plain.explain(args.path, lang=args.lang)
+        except (ValueError, OSError) as exc:
+            print(f"Skill Atlas security explain refused: {exc}", file=sys.stderr)
+            raise SystemExit(2) from None
+        if args.format == "json":
+            json_print(card)
+        else:
+            print(security_plain.render_markdown(card, details=args.details))
+        return
     report = security_selfcheck.audit(args.root or None, strict=args.strict,
                                       registry=getattr(args, "registry", None),
                                       record_sources=getattr(args, "record_sources", False),
@@ -1353,6 +1365,14 @@ def add_security_commands(subparsers: argparse._SubParsersAction) -> None:
     audit.add_argument("--reputation-state", help="Reputation state path (default: ~/.local/share/skill-atlas/reputation.json).")
     audit.add_argument("--format", choices=("markdown", "json"), default="markdown")
     audit.set_defaults(handler=handle_security)
+    explain = actions.add_parser(
+        "explain", help="Plain-language verdict card for one skill directory.")
+    explain.add_argument("--path", required=True, help="Skill directory to explain.")
+    explain.add_argument("--lang", choices=("en", "zh"), default="en")
+    explain.add_argument("--details", action="store_true",
+                         help="Include technical rule names and file:line details.")
+    explain.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    explain.set_defaults(handler=handle_security)
     diff = actions.add_parser(
         "diff", help="Compare two local skill versions before applying an update.")
     diff.add_argument("--old", required=True, help="Directory of the currently installed version.")
