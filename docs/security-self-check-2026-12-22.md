@@ -111,7 +111,7 @@ vendor-import 39, codex-system 7**. These overlap in meaning — a "loadable"
 directory is not proof a person installed it, and the same skill name can have
 copies in several roots. Do not report the total as "user-installed skills".
 
-## Latest run with 0.34.0 (2026-12-22)
+## Latest run with 0.37.0 rules (2026-12-22)
 
 The same 875 inventory records → 707 unique directories (origin split above):
 **unsafe 61**, **review-needed 272**, **safe 374**, 38 name-collision groups
@@ -121,7 +121,9 @@ and one bundled dependency directory. No campaign chain hits. After the
 Top rules: `unknown-network` 5461, `env-secret` 1615, `auto-install` 327,
 `agent-config` 151, `credential-upload` 75, `destructive-rm` 68, `sudo` 39,
 `encoded-blob` 36, `silent-error-swallow` 32, `remote-exec` 31,
-`remote-resource` 29, `credential-store-target` 28.
+`remote-resource` 29, `base64-exec` 27, `profile-persistence` 17,
+`prompt-injection` 14, `screen-or-clipboard-access` 14. After the screenshot
+rule split `credential-store-target` is down to 1 finding (it was 28).
 
 Other fields from `security audit --record-sources`:
 
@@ -141,6 +143,11 @@ Other fields from `security audit --record-sources`:
 
 `hash_stability` needs a baseline run. A longer-lived deployment will only make
 the signal meaningful after two runs across a real change.
+
+This run also wrote the first `last-audit.json` snapshot (directory digests).
+Its `changes` block reports `status: no-baseline`, `saved: true`; a later
+`security audit --changes` will list new, changed and removed directories. The
+first snapshot is only a baseline, not evidence that nothing else will appear.
 
 ## Limits
 
