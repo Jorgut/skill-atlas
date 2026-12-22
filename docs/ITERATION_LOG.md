@@ -1,7 +1,7 @@
 # Iteration log
 
 Last updated: 2026-12-22
-Current release: **0.44.0-beta**
+Current release: **0.45.0-beta**
 Source checkout: `/Users/aj/Jorgut-skills/skill-atlas`
 Deployment copy: `~/.cc-switch/skills/skill-atlas`
 
@@ -64,6 +64,7 @@ open.
 | 0.42.0 | #132 | Optional `--trace` syscall observation in the sandbox trial: strace wrapper, separate trace channel + summary, observer Dockerfile; first trace run showed connect to 1.1.1.1:80 = ENETUNREACH | Partial evidence only: selected syscalls, no packet capture, strace detectable, not proof of safety |
 | 0.43.0 | #134 | First-pass triage of the 61 unsafe verdicts (44 distinct digests); audit exposes `unsafe_rules`, `unique_digest_verdicts`, and sorts top-50 findings unsafe-first | 15 sampled candidates: 13 likely FP/benign context, 2 context-dependent; no malicious intent established; triage is not a prevalence estimate |
 | 0.44.0 | #136 | Precision fixes for five unsafe rules (destructive-rm flag parser; Markdown context downgrades for credential-upload/remote-exec/prompt-injection/secret-path); sandbox demo no longer a counted skill | Re-audit on 700 shared dirs: unsafe 61→24, review-needed 272→310, safe 374→376, 0 safe→unsafe. Precision improvement, not a safety clearance |
+| 0.45.0 | #139 | Third precision pass: fixture paths, build/cache rm targets, guidance/table wording, Markdown code curl/secret patterns, minified HTTP client | v8→v9: unsafe 24→7 (16→4 distinct digests), review-needed 310→327, safe 375→375, 0 safe→unsafe. Four manual-review candidates remain |
 
 
 ## Version note (2026-12-07)
