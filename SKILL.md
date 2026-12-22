@@ -492,6 +492,14 @@ python3 <skill-root>/scripts/skill_atlas.py security audit --record-sources  # a
 
 It lists every inventory record's source/root class, tree digest (including `node_modules`), static verdict, and rule counts; it also reports same-name skills whose digests differ. It adds a **source assessment** (types, hosts, owners, first-seen from the local source registry, age of local Git history, author skill count; flags `static-host`, `new-repo`, `name-collision`, `unknown-source`, `first-seen-recently`) and a **permission sheet** (network hosts, paths, read/write paths, commands, install commands, credential rules). Permissions are static text heuristics, not a complete capability model. `--record-sources` writes first-seen data to `~/.local/share/skill-atlas/source-registry.json`; without it the command writes nothing. Reputation never uses install counts or rankings, and repo age is known only when the skill directory has local Git history. It does not execute skills or use the network.
 
+Before applying an update, compare the installed directory with the candidate:
+
+```bash
+python3 <skill-root>/scripts/skill_atlas.py security diff --old /path/to/installed --new /path/to/candidate --format json
+```
+
+It reports added/removed/modified files (plus binary/data changes), new and resolved static findings, and a permission diff (`new_hosts`, `new_write_paths`, `new_read_paths`, `new_commands`, `new_install_commands`, `new_credential_rules`). Verdicts: `blocked` (a new unsafe finding), `review-required` (new findings, permission expansion or a binary change), `clean` (nothing new matched). It is read-only and has `confirmation_required: true` and `applied: false`; **never apply a skill update silently** — show the diff and require explicit confirmation. A `clean` verdict is not a safety proof.
+
 Optional OpenCode legacy manager commands:
 
 ```bash

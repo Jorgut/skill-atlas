@@ -125,6 +125,22 @@ The scanner includes `node_modules` in the pin digest and review traversal. For
 vendored files it reports only a same-file encoded/compressed + execution chain
 (`hidden-payload-chain`) and a single `bundled-dependencies` finding.
 
+Compare two local skill versions before applying an update:
+
+```bash
+python3 <skill-root>/scripts/skill_atlas.py security diff \
+  --old /path/to/installed --new /path/to/candidate --format json
+```
+
+`security diff` reports `files` (added/removed/modified, `binary_changed`),
+`new_findings` / `resolved_findings`, and `permissions` diffs (`new_hosts`,
+`new_write_paths`, `new_read_paths`, `new_commands`, `new_install_commands`,
+`new_credential_rules`). Its `verdict` is `blocked` for a new unsafe finding,
+`review-required` for new findings, permission expansion or binary changes,
+otherwise `clean`. It never applies anything: `confirmation_required` is always
+true and `applied` false. Show the diff and get explicit human confirmation
+before replacing any installed skill.
+
 ## Local project root audit
 
 The unified CLI includes a read-only `projects audit` command for duplicated
