@@ -328,9 +328,14 @@ approval. `verify` derives an `approval` view (`trusted`, `review-required` or
 `revoked`) without writing state. `trust admit --id --by [--scope install|enable|use]`
 records a person's admission of an approved, unchanged digest; `trust withdraw`
 withdraws it. `verify` derives an `admission` view (`admitted`, `stale`,
-`blocked`, `withdrawn` or `not-admitted`). Admission never installs or executes. It never executes the
-skill, never blocks loading, and makes no network call. There is no signature or
-publisher verification; see [Publisher identity and runtime trust](trust-research.md) for the boundary.
+`blocked`, `withdrawn` or `not-admitted`). Admission never installs or executes.
+`trust pin`/`approve --commit [--tag]` record optional Git provenance; `verify`
+adds a `provenance` block with the local HEAD comparison and Git's offline
+`%G?` signature status (`verified`, `unsigned`, `signed-unknown-key`,
+`cannot-verify`, ...), using your local Git trust configuration. It never
+fetches, never writes key material, never executes the skill and makes no
+network call. A signature is signer identity, not proof of safety; see
+[Publisher identity and runtime trust](trust-research.md) for the boundary.
 
 ## Checkpoints, handoff, and Git sync status
 

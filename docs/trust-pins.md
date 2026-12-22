@@ -22,8 +22,9 @@ It **is not**:
 
 - runtime enforcement: the host still decides what to load, and a different copy
   elsewhere is outside this check;
-- signature or publisher verification: a digest proves content identity, not who
-  published it or whether it is safe;
+- complete signature or publisher verification: it can report Git's offline
+  `%G?` status for a Git checkout root, but non-Git content, missing trust
+  roots and whether the content is safe remain outside this check;
 - malware detection: a clean verification means "unchanged since the pin".
 
 ## Commands
@@ -34,7 +35,8 @@ python3 <skill-root>/scripts/skill_atlas.py trust pin --path ~/.agents/skills/pd
 
 # Include provenance when it is known.
 python3 <skill-root>/scripts/skill_atlas.py trust pin \
-  --path ~/.agents/skills/pdf --uri https://github.com/example/skills --version 1.4.0
+  --path ~/.agents/skills/pdf --uri https://github.com/example/skills --version 1.4.0 \
+  --commit <7-40 hex> --tag v1.4.0
 
 # List pins.
 python3 <skill-root>/scripts/skill_atlas.py trust list
@@ -178,6 +180,25 @@ without deleting the pin. A new pin or approve replaces any earlier admission.
 
 The admission is a record, not authorization from Skill Atlas: without a host
 that consults it and is itself permitted to install, nothing is enforced.
+
+## Provenance and signature status
+
+`trust pin` and `trust approve` accept `--commit <7-40 hex>` and `--tag`. They
+record what the reviewer says was reviewed: a commit is evidence of *what* was
+reviewed, not of who reviewed it. `trust verify` adds a `provenance` block:
+
+- `recorded_commit`, `recorded_tag`, `local_head`, `commit_found`,
+  `commit_matches_head`;
+- `signature.status` from Git's offline `%G?` using your local Git configuration:
+  `verified` (G), `signed-unknown-key` (U), `invalid` (B), `unsigned` (N),
+  `cannot-verify` (E), `expired`, `expired-key`, `revoked-key`, or `not-git`.
+  `signer` is filled when Git reports it.
+
+It only checks when the skill directory itself is a Git checkout root. It never
+fetches a commit, writes key material or makes a network call. A verified
+signature proves who signed the commit under your local trust configuration; it
+does not prove the content is safe. A missing trust root or unknown key never
+becomes `verified` (it is `cannot-verify` or `signed-unknown-key`).
 
 ## Verification statuses
 

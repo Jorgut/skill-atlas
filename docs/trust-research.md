@@ -1,5 +1,11 @@
 # Publisher identity and runtime trust: research notes
 
+> **Update (2026-12-22):** the offline Git provenance/signature slice is now
+> implemented: `trust pin --commit/--tag` plus a `verify` provenance block using
+> Git's `%G?`. Key management (TRUST-006) remains deferred. See
+> [docs/trust-pins.md](trust-pins.md).
+
+
 TRUST-005 and the TRUST-002 boundary, from the Phase 0 audit.
 
 This is a research note, not an implementation claim. Everything about current
