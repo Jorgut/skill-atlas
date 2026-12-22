@@ -26,6 +26,7 @@ import trust_pins
 import security_diff
 import security_ioc
 import security_permissions
+import security_reputation
 import security_review_skills
 import security_selfcheck
 import quarantine
@@ -1234,7 +1235,37 @@ def handle_security_permissions(args: argparse.Namespace) -> None:
         print(security_permissions.render_sheet(result))
 
 
+def handle_security_reputation(args: argparse.Namespace) -> None:
+    try:
+        if args.reputation_action == "export":
+            if args.report:
+                report = json.loads(Path(args.report).read_text(encoding="utf-8"))
+            else:
+                report = security_selfcheck.audit(
+                    args.root or None, strict=args.strict,
+                    reputation_state=getattr(args, "state", None))
+            exported = security_reputation.export_from_report(report)
+            if args.output:
+                Path(args.output).write_text(
+                    json.dumps(exported, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                json_print({"status": "exported", "output": args.output,
+                            "records": len(exported["records"]),
+                            "notes": exported["notes"]})
+            else:
+                json_print(exported)
+        elif args.reputation_action == "import":
+            json_print(security_reputation.import_file(args.file, args.state))
+        else:
+            json_print(security_reputation.status(args.state))
+    except (ValueError, OSError) as exc:
+        print(f"Skill Atlas security reputation refused: {exc}", file=sys.stderr)
+        raise SystemExit(2) from None
+
+
 def handle_security(args: argparse.Namespace) -> None:
+    if getattr(args, "action", None) == "reputation":
+        handle_security_reputation(args)
+        return
     if getattr(args, "action", None) == "permissions":
         handle_security_permissions(args)
         return
@@ -1255,7 +1286,8 @@ def handle_security(args: argparse.Namespace) -> None:
     report = security_selfcheck.audit(args.root or None, strict=args.strict,
                                       registry=getattr(args, "registry", None),
                                       record_sources=getattr(args, "record_sources", False),
-                                      ioc_state=getattr(args, "ioc_state", None))
+                                      ioc_state=getattr(args, "ioc_state", None),
+                                      reputation_state=getattr(args, "reputation_state", None))
     if args.format == "json":
         json_print(report)
     else:
@@ -1275,6 +1307,7 @@ def add_security_commands(subparsers: argparse._SubParsersAction) -> None:
     audit.add_argument("--record-sources", action="store_true",
                        help="Record first-seen data in the local source registry.")
     audit.add_argument("--ioc-state", help="IOC feed state path (default: ~/.local/share/skill-atlas/ioc-feed.json).")
+    audit.add_argument("--reputation-state", help="Reputation state path (default: ~/.local/share/skill-atlas/reputation.json).")
     audit.add_argument("--format", choices=("markdown", "json"), default="markdown")
     audit.set_defaults(handler=handle_security)
     diff = actions.add_parser(
@@ -1289,6 +1322,22 @@ def add_security_commands(subparsers: argparse._SubParsersAction) -> None:
     perm.add_argument("--path", required=True, help="Skill directory to inspect.")
     perm.add_argument("--format", choices=("markdown", "json"), default="markdown")
     perm.set_defaults(handler=handle_security)
+    rep = actions.add_parser("reputation", help="Export/import anonymous local reputation signals.")
+    rep_actions = rep.add_subparsers(dest="reputation_action", required=True)
+    rep_export = rep_actions.add_parser("export", help="Write an anonymous reputation export.")
+    rep_export.add_argument("--root", action="append", default=[])
+    rep_export.add_argument("--report", help="Existing security audit JSON report to export from.")
+    rep_export.add_argument("--output", help="Write the export JSON to this path.")
+    rep_export.add_argument("--strict", action="store_true")
+    rep_export.add_argument("--state", help="Reputation state path used for annotation.")
+    rep_export.set_defaults(handler=handle_security)
+    rep_import = rep_actions.add_parser("import", help="Merge a reputation export file.")
+    rep_import.add_argument("--file", required=True)
+    rep_import.add_argument("--state")
+    rep_import.set_defaults(handler=handle_security)
+    rep_status = rep_actions.add_parser("status", help="Show local reputation signal records.")
+    rep_status.add_argument("--state")
+    rep_status.set_defaults(handler=handle_security)
     ioc = actions.add_parser("ioc", help="Import and list a local IOC feed.")
     ioc_actions = ioc.add_subparsers(dest="ioc_action", required=True)
     imp = ioc_actions.add_parser("import", help="Merge indicators from a local JSON or CSV file.")

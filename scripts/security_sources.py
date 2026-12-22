@@ -136,6 +136,13 @@ def record(entries: list[dict], path: str | Path | None = None) -> dict:
         item["last_seen"] = now
         item["hosts"] = sorted(set(item.get("hosts", [])) | set(hosts(entry)))
         item["owners"] = sorted(set(item.get("owners", [])) | set(owners(entry)))
+        digest = entry.get("digest")
+        if digest:
+            item.setdefault("first_digest", digest)
+            history = item.setdefault("digests", [])
+            if digest not in history:
+                history.append(digest)
+                del history[:-20]
         for owner in owners(entry):
             record_owner = data["owners"].setdefault(owner, {})
             record_owner.setdefault("first_seen", now)
@@ -180,6 +187,13 @@ def annotate(entries: list[dict], registry: dict, collisions: list[dict] | None 
             flags.append("name-collision")
         if seen_age is not None and seen_age <= RECENT_FIRST_SEEN_DAYS:
             flags.append("first-seen-recently")
+        first_digest = saved.get("first_digest")
+        if not first_digest:
+            hash_stability = None
+        elif first_digest == entry.get("digest"):
+            hash_stability = "stable"
+        else:
+            hash_stability = "changed"
         entry["source"] = {
             "types": types,
             "hosts": entry_hosts,
@@ -187,6 +201,7 @@ def annotate(entries: list[dict], registry: dict, collisions: list[dict] | None 
             "first_seen": first_seen,
             "repo_age_days": age,
             "author_skills_seen": max((owner_counts[owner] for owner in entry_owners), default=0),
+            "hash_stability": hash_stability,
             "flags": flags,
         }
         if flags:

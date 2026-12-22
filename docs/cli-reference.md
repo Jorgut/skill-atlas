@@ -157,6 +157,24 @@ hosts or `*.example.org`. The comparison is a text heuristic; declarations are
 not enforced and a no-declaration result is not a red flag. See
 [Permission fence](permission-fence.md).
 
+## Reputation sharing
+
+```bash
+python3 <skill-root>/scripts/skill_atlas.py security reputation export --output share.json
+python3 <skill-root>/scripts/skill_atlas.py security reputation import --file share.json
+python3 <skill-root>/scripts/skill_atlas.py security reputation status
+```
+
+A share file is anonymous: per content digest it has `source_types`,
+`repo_age_days`, `first_seen` (date), `hash_stability` and the static `verdict`;
+no names, paths or hosts. `--report report.json` exports from an existing audit
+report. Import merges into `~/.local/share/skill-atlas/reputation.json`
+(`--state` overrides), counts `sightings` and keeps the earliest `first_seen`.
+`security audit` adds `reputation` per entry and summary counts. Imports are
+unverified claims; there is no upload and no ranking. See
+[Anonymous reputation sharing](reputation-sharing.md). See also the
+[sandbox trial design note](sandbox-trial.md) (not implemented; no execution).
+
 ## Quarantine
 
 Stage a candidate skill in a local quarantine directory and move it into a

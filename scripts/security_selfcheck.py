@@ -19,6 +19,7 @@ from urllib.parse import urlparse
 import audit_skills
 import security_ioc
 import security_permissions
+import security_reputation
 import security_review_skills as review
 import security_sources
 import trust_pins
@@ -52,7 +53,8 @@ def _group(records: list[audit_skills.SkillRecord]) -> dict[str, list[audit_skil
 
 def audit(roots: list[str] | None = None, strict: bool = False,
           registry: str | Path | None = None, record_sources: bool = False,
-          ioc_state: str | Path | None = None) -> dict:
+          ioc_state: str | Path | None = None,
+          reputation_state: str | Path | None = None) -> dict:
     """Scan the inventory and return a JSON-serialisable report."""
     root_paths = [Path(value).expanduser() for value in roots] if roots else list(audit_skills.DEFAULT_ROOTS)
     records = audit_skills.build_records(root_paths, False)
@@ -120,6 +122,7 @@ def audit(roots: list[str] | None = None, strict: bool = False,
     else:
         registry_data = security_sources.load(registry)
     source_summary = security_sources.annotate(entries, registry_data, collisions)
+    reputation_summary = security_reputation.annotate(entries, reputation_state)
     flag_counts = Counter(flag for entry in entries for flag in entry["source"]["flags"])
     declaration_counts = Counter(entry.get("permission_declaration", {}).get("status", "missing")
                                  for entry in entries)
@@ -146,6 +149,7 @@ def audit(roots: list[str] | None = None, strict: bool = False,
                                          "entries_with_undeclared": undeclared_entries},
             "ioc": {"indicator_count": ioc_feed["count"], "hit_entries": len(ioc_hits),
                     "hit_names": sorted(set(ioc_hits))[:50]},
+            "reputation": reputation_summary,
         },
         "skills": entries,
         "notes": [
