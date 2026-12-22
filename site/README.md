@@ -12,12 +12,19 @@ Pages:
 | English | `/` (`index.html`) |
 | Simplified Chinese | `/zh-CN/` |
 | Russian | `/ru/` |
+| Trust Gate animation (lang param optional) | `/trust-gate/index.html` |
 
 The visual language matches the current README hero: near-black canvas, brand
 blue and lime signal accents, monospace labels, display type, a security-audit
 transcript and numbered evidence cards. The README hero images are captured
-from the three localized hero sections. No trackers, cookies, analytics,
-external fonts or third-party scripts are loaded.
+from the three localized hero sections.
+
+The homepage also embeds the 14.2 s Trust Gate animation in an iframe. Its frame
+posts its content height to the parent (`trust-gate-embed.js`) so the iframe
+fits at any viewport. `?lang=zh-CN` / `?lang=ru` localizes its static labels; the
+command output stays as emitted by the tool. The animation is illustrative data
+and includes its own controls. No trackers, cookies, analytics, external fonts or
+third-party scripts are loaded.
 
 ## Preview locally
 

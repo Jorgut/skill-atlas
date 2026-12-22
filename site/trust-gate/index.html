@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skill Atlas — Trust Gate v2</title>
+<style>
+  :root {
+    --bg: #04060a;
+    --panel: #07111b;
+    --ink: #e9eefb;
+    --body: #b6c3da;
+    --muted: #8492a9;
+    --dim: #526077;
+    --line: rgba(140, 170, 230, .19);
+    --line-strong: rgba(140, 170, 230, .33);
+    --line-soft: rgba(140, 170, 230, .11);
+    --blue: #5b8cff;
+    --blue-soft: rgba(91, 140, 255, .14);
+    --lime: #b6ff4c;
+    --amber: #ffb45c;
+    --red: #ff6e70;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body {
+    margin: 0; padding: 24px; color: var(--ink); background: var(--bg); font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    background-image: radial-gradient(820px 460px at 85% 0%, rgba(91,140,255,.11), transparent 64%);
+  }
+  .page { width: 1120px; max-width: 100%; margin: 0 auto; }
+  .stage {
+    position: relative; width: 1120px; max-width: 100%; height: 630px; overflow: hidden;
+    padding: 18px 26px 12px; border: 1px solid var(--line); border-radius: 14px;
+    display: flex; flex-direction: column;
+    background:
+      radial-gradient(760px 420px at 88% -2%, rgba(91,140,255,.18), transparent 62%),
+      radial-gradient(500px 360px at -4% 100%, rgba(182,255,76,.05), transparent 70%),
+      #04060a;
+  }
+  .stage::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .42;
+    background-image:
+      linear-gradient(rgba(140,170,230,.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(140,170,230,.035) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: linear-gradient(120deg, #000 0%, transparent 60%);
+  }
+  .stage::after {
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--blue), var(--lime), var(--blue), transparent); opacity: .65;
+  }
+  .ticker {
+    position: absolute; left: 0; right: 0; top: 168px; z-index: 0; white-space: nowrap;
+    color: rgba(140,170,230,.09); font: 9px var(--mono); letter-spacing: .2em; pointer-events: none;
+    animation: ticker 60s linear infinite;
+  }
+  .ticker span { display: inline-block; padding-right: 80px; }
+  @keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  .top, .intro, .rail, .main, .console, .fine { position: relative; z-index: 1; }
+  .top { display: flex; align-items: center; gap: 10px; height: 22px; }
+  .top img { width: 20px; height: 20px; border-radius: 5px; display: block; }
+  .topbrand { font: 600 11px var(--mono); letter-spacing: .01em; }
+  .top .slash { color: var(--dim); font: 10px var(--mono); }
+  .topname { color: var(--blue); font: 500 9.5px var(--mono); letter-spacing: .17em; }
+  .v2 { padding: 1px 5px; border: 1px solid rgba(182,255,76,.45); border-radius: 3px; color: var(--lime); font: 8px var(--mono); letter-spacing: .06em; }
+  .topright { margin-left: auto; color: var(--muted); font: 8.5px var(--mono); letter-spacing: .11em; }
+  .topright b { color: var(--lime); font-weight: 500; }
+  .intro { display: flex; align-items: flex-end; gap: 22px; margin-top: 10px; }
+  .intro .kicker { margin: 0 0 7px; color: var(--lime); font: 8.5px var(--mono); letter-spacing: .19em; }
+  .intro h1 { margin: 0; font: 700 clamp(30px,3.3vw,38px)/1.02 var(--sans); letter-spacing: -.045em; }
+  .intro h1 span { color: var(--blue); white-space: nowrap; }
+  .intro .sub { margin: 0 0 4px auto; color: var(--muted); font-size: 11px; line-height: 1.5; text-align: right; white-space: nowrap; }
+  .intro .sub b { color: var(--body); font-weight: 500; }
+  .rail { list-style: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; margin: 13px 0 0; padding: 0; border-top: 1px solid var(--line); }
+  .step { position: relative; padding: 9px 0 0 12px; opacity: .44; }
+  .step:first-child { padding-left: 0; }
+  .step::before { content: ""; position: absolute; top: -1px; left: 0; right: 0; height: 2px; background: var(--line); }
+  .step .n { display: block; color: var(--muted); font: 8px var(--mono); letter-spacing: .08em; }
+  .step .label { display: block; margin-top: 3px; font: 650 11px var(--mono); letter-spacing: .07em; }
+  .step .sub { display: block; margin-top: 1px; color: var(--muted); font: 8.5px var(--sans); }
+  .step.is-active { opacity: 1; }
+  .step.is-active::before { background: var(--lime); box-shadow: 0 0 11px rgba(182,255,76,.45); }
+  .step.is-active .label { color: var(--lime); }
+  .step.is-done { opacity: .8; }
+  .step.is-done::before { background: var(--blue); }
+  .step.is-done .n { color: var(--blue); }
+
+  .main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.04fr .96fr .98fr; gap: 12px; margin-top: 12px; }
+  .pane { position: relative; min-height: 0; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 9px; padding: 11px 13px 9px; background: linear-gradient(145deg, rgba(12,22,38,.9), rgba(5,9,16,.88)); transition: border-color .3s ease, box-shadow .3s ease; }
+  .panetop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .eyebrow { color: var(--muted); font: 8px var(--mono); letter-spacing: .15em; white-space: nowrap; }
+  .chip { border: 1px solid var(--line); border-radius: 14px; color: var(--muted); padding: 2px 7px; font: 7.5px var(--mono); letter-spacing: .09em; white-space: nowrap; transition: color .3s, border-color .3s, background .3s; }
+  .inputp h2 { margin: 6px 0 7px; font: 600 25px/1 var(--sans); letter-spacing: -.035em; }
+  .files { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+  .file { display: flex; align-items: center; gap: 7px; min-height: 27px; padding: 3px 7px; border: 1px solid var(--line-soft); border-radius: 4px; background: rgba(0,0,0,.17); }
+  .file .kind { color: var(--blue); border: 1px solid var(--line); border-radius: 2px; font: 7px var(--mono); padding: 1px 3px; width: 25px; text-align: center; }
+  .file .name { color: var(--ink); font: 10px var(--mono); }
+  .file .note { margin-left: auto; color: var(--muted); font: 8px var(--mono); }
+  .scanbeam { position: absolute; left: 0; right: 0; top: 48px; height: 1px; opacity: 0; pointer-events: none; background: linear-gradient(90deg, transparent, var(--blue), var(--lime), var(--blue), transparent); box-shadow: 0 0 12px rgba(91,140,255,.8); }
+  .stage[data-phase="review"] .scanbeam { animation: scan 1.85s linear both; }
+  .stage[data-phase="review"] .file { animation: fileScan 1.85s linear both; animation-delay: calc(var(--i) * .43s); }
+  @keyframes scan { 0% { top: 54px; opacity: 0; } 8% { opacity: 1; } 92% { opacity: 1; } 100% { top: calc(100% - 32px); opacity: 0; } }
+  @keyframes fileScan { 0%,100% { background: rgba(0,0,0,.17); border-color: var(--line-soft); } 22% { background: var(--blue-soft); border-color: rgba(91,140,255,.55); } 40% { background: rgba(0,0,0,.17); border-color: var(--line-soft); } }
+  .fieldgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 9px; }
+  .fieldgrid div { border: 1px solid var(--line-soft); border-radius: 4px; padding: 4px 5px; }
+  .fieldgrid span { display: block; color: var(--muted); font: 6.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+  .fieldgrid b { display: block; margin-top: 2px; font: 500 10px var(--mono); color: var(--body); }
+  .inputmeta { margin: 7px 0 0; color: var(--dim); font: 7.5px var(--mono); }
+  .stage[data-phase="verdict"] .pane, .stage[data-phase="quarantine"] .pane, .stage[data-phase="permissions"] .pane, .stage[data-phase="confirm"] .pane { border-color: rgba(255,180,92,.27); }
+  .stage[data-phase="pin"] .pane, .stage[data-phase="baseline"] .pane, .stage[data-phase="end"] .pane { border-color: rgba(182,255,76,.27); }
+  .stage[data-phase="changes"] .pane { border-color: rgba(91,140,255,.5); }
+
+  .verdict { margin-top: 7px; padding-bottom: 6px; border-bottom: 1px solid var(--line-soft); }
+  .verdict strong { display: block; font: 650 21px/1.05 var(--mono); letter-spacing: -.03em; color: var(--muted); white-space: nowrap; }
+  .verdict .count { display: block; margin-top: 4px; color: var(--muted); font: 8.5px var(--mono); min-height: 10px; }
+  .verdict .count b { color: var(--amber); font-weight: 500; }
+  .stage[data-phase="verdict"] .verdict strong, .stage[data-phase="quarantine"] .verdict strong, .stage[data-phase="permissions"] .verdict strong, .stage[data-phase="confirm"] .verdict strong, .stage[data-phase="pin"] .verdict strong, .stage[data-phase="baseline"] .verdict strong, .stage[data-phase="changes"] .verdict strong, .stage[data-phase="end"] .verdict strong { color: var(--amber); }
+  .outcomes { list-style: none; display: flex; gap: 4px; margin: 6px 0 0; padding: 0; }
+  .outcome { flex: 1; border: 1px solid var(--line-soft); border-radius: 3px; padding: 3px 4px; color: var(--dim); font: 6.8px var(--mono); text-align: center; letter-spacing: .05em; }
+  .stage[data-outcome="review"] .outcome.review { color: var(--amber); border-color: rgba(255,180,92,.6); background: rgba(255,180,92,.07); }
+  .outcome-note { margin: 4px 0 0; color: var(--dim); font: 7px var(--mono); min-height: 10px; }
+  .stage[data-phase="confirm"] .outcome-note, .stage[data-phase="pin"] .outcome-note { color: var(--amber); }
+
+  .findings { list-style: none; margin: 7px 0 0; padding: 0; display: grid; gap: 4px; }
+  .finding { display: flex; gap: 7px; align-items: flex-start; padding: 5px 6px; border: 1px solid var(--line-soft); border-radius: 4px; background: rgba(0,0,0,.16); opacity: .13; transform: translateY(4px); transition: opacity .35s ease, transform .35s ease; }
+  .stage[data-phase="verdict"] .finding, .stage[data-phase="quarantine"] .finding, .stage[data-phase="permissions"] .finding, .stage[data-phase="confirm"] .finding, .stage[data-phase="pin"] .finding, .stage[data-phase="baseline"] .finding, .stage[data-phase="changes"] .finding, .stage[data-phase="end"] .finding { opacity: 1; transform: none; transition-delay: calc(var(--i) * 100ms); }
+  .finding .fn { color: var(--amber); font: 7px var(--mono); padding-top: 2px; }
+  .finding strong { display: block; font: 500 9px var(--sans); color: var(--ink); }
+  .finding small { display: block; margin-top: 1px; color: var(--muted); font: 7.5px var(--mono); }
+  .sheet { display: flex; align-items: baseline; gap: 6px; margin-top: 6px; padding: 5px 6px; border: 1px solid var(--line-soft); border-radius: 4px; color: var(--muted); font: 7.5px var(--mono); opacity: .3; transition: opacity .35s ease; }
+  .stage[data-phase="permissions"] .sheet, .stage[data-phase="confirm"] .sheet, .stage[data-phase="pin"] .sheet, .stage[data-phase="baseline"] .sheet, .stage[data-phase="changes"] .sheet, .stage[data-phase="end"] .sheet { opacity: 1; }
+  .sheet .k { color: var(--blue); letter-spacing: .08em; white-space: nowrap; }
+  .sheet .v { color: var(--body); margin-left: auto; text-align: right; }
+  .approval { display: flex; align-items: center; gap: 7px; margin-top: 6px; padding: 5px 6px; border: 1px solid var(--line-soft); border-radius: 4px; opacity: .15; transition: opacity .35s ease; }
+  .stage[data-phase="confirm"] .approval, .stage[data-phase="pin"] .approval, .stage[data-phase="baseline"] .approval, .stage[data-phase="changes"] .approval, .stage[data-phase="end"] .approval { opacity: 1; }
+  .approval .check { color: var(--amber); font: 11px var(--mono); }
+  .stage[data-phase="pin"] .approval .check, .stage[data-phase="baseline"] .approval .check, .stage[data-phase="end"] .approval .check { color: var(--lime); }
+  .approval strong { display: block; color: var(--body); font: 600 7.5px var(--mono); letter-spacing: .07em; }
+  .approval small { display: block; color: var(--muted); font: 7px var(--mono); margin-top: 1px; }
+
+  .ledgerp .panetop { margin-bottom: 6px; }
+  .digestline { display: flex; justify-content: space-between; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line-soft); }
+  .digestline span { color: var(--muted); font: 7.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+  .digestline code { color: var(--blue); font: 8.5px var(--mono); }
+  .log { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
+  .log li { display: flex; align-items: baseline; gap: 6px; padding: 2px 0; opacity: .16; transition: opacity .25s ease; }
+  .log li.is-on { opacity: .9; }
+  .log li.is-current { opacity: 1; }
+  .log .lk { flex: none; width: 45px; color: var(--muted); font: 7px var(--mono); letter-spacing: .01em; }
+  .log li.is-current .lk { color: var(--lime); }
+  .log .lv { min-width: 0; color: var(--body); font: 7.5px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .log .lv b { color: var(--blue); font-weight: 500; }
+  .log .dot { flex: none; width: 4px; height: 4px; border-radius: 50%; background: var(--dim); }
+  .log li.is-on .dot { background: var(--blue); }
+  .log li.is-current .dot { background: var(--lime); }
+  .ledgerfoot { margin-top: auto; padding-top: 5px; border-top: 1px solid var(--line-soft); color: var(--muted); font: 7.5px var(--mono); display: flex; justify-content: space-between; gap: 8px; }
+  .ledgerfoot b { color: var(--lime); font-weight: 500; }
+
+  .console { margin-top: 9px; padding: 7px 12px 6px; border: 1px solid var(--line); border-radius: 6px; background: #06101b; }
+  .console-row { display: flex; gap: 8px; align-items: baseline; }
+  .console .prompt { color: var(--blue); font: 10px var(--mono); }
+  .console code { min-width: 0; color: #d6e2f8; font: 9.5px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .console-out { display: flex; gap: 8px; align-items: baseline; margin-top: 3px; color: var(--muted); font: 8.5px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .console-out .arrow { color: var(--lime); }
+  .fine { display: flex; justify-content: space-between; gap: 15px; margin-top: 6px; color: var(--dim); font: 7.5px var(--mono); letter-spacing: .03em; white-space: nowrap; }
+  .fine span:last-child { color: var(--muted); }
+  .flags { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: 7px; color: var(--muted); font: 7px var(--mono); }
+  .flags span { letter-spacing: .08em; text-transform: uppercase; margin-right: 2px; }
+  .flags b { color: var(--blue); font-weight: 500; border: 1px solid var(--line-soft); border-radius: 2px; padding: 1px 4px; }
+  .trace { margin-top: 7px; padding-top: 5px; border-top: 1px solid var(--line-soft); }
+  .tracehead { display: flex; justify-content: space-between; color: var(--dim); font: 7px var(--mono); letter-spacing: .08em; }
+  .tracebars { display: flex; align-items: flex-end; gap: 2px; height: 57px; margin-top: 5px; }
+  .tracebars i { flex: 1; min-width: 1px; height: var(--h); background: linear-gradient(to top, rgba(91,140,255,.35), rgba(182,255,76,.75)); border-radius: 1px 1px 0 0; opacity: .58; }
+  .stage[data-phase="incoming"] .tracebars i { opacity: .15; }
+  .stage[data-phase="review"] .tracebars i { animation: traceIn .7s ease both; animation-delay: calc(var(--i) * 20ms); }
+  @keyframes traceIn { from { transform: scaleY(0); transform-origin: bottom; opacity: 0; } to { transform: scaleY(1); transform-origin: bottom; opacity: .6; } }
+  .phase-tag { position: absolute; right: 10px; bottom: 7px; color: var(--dim); font: 7px var(--mono); letter-spacing: .08em; }
+
+  .controls { display: flex; align-items: center; gap: 10px; margin-top: 13px; color: var(--muted); font: 10px var(--mono); }
+  button { border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 5px; padding: 7px 10px; font: 600 10px var(--mono); cursor: pointer; }
+  button:hover { border-color: var(--lime); }
+  input[type=range] { flex: 1; accent-color: var(--blue); }
+  #clock { min-width: 80px; text-align: right; }
+  .note { margin: 10px 0 0; color: var(--muted); font-size: 11px; }
+  .note a { color: var(--blue); }
+  body.record { padding: 0; }
+  body.record .stage { border-radius: 0; }
+  body.record .controls, body.record .note { display: none; }
+  @media (max-width: 1000px) {
+    body { padding: 12px; }
+    .stage { height: auto; min-height: 630px; }
+    .main { grid-template-columns: 1fr; }
+    .intro { flex-wrap: wrap; }
+    .intro .sub { white-space: normal; text-align: left; margin-left: 0; }
+    .fine { flex-wrap: wrap; white-space: normal; }
+    .topright { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .stage * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+  <main class="page">
+    <div class="stage" id="stage" data-phase="incoming" role="group" aria-label="Trust Gate version 2 animation: static review, quarantine, human confirmation, digest pin and change detection">
+      <div class="ticker" aria-hidden="true"><span>README 707 DIRECTORIES · 374 SAFE · 272 REVIEW-NEEDED · 61 UNSAFE · 641 STABLE DIGESTS · 38 NAME GROUPS · 707 DIRECTORIES · 374 SAFE · 272 REVIEW-NEEDED · 61 UNSAFE · 641 STABLE DIGESTS · 38 NAME GROUPS · </span></div>
+
+      <header class="top">
+        <img src="primary-dark.svg" alt="">
+        <span class="topbrand">SKILL ATLAS</span>
+        <span class="slash">/</span>
+        <span class="topname">TRUST GATE</span>
+        <span class="v2">v2</span>
+        <span class="topright">TRACE 001 · ILLUSTRATIVE DATA · <b id="clock">t+00.0</b></span>
+      </header>
+
+      <div class="intro">
+        <div>
+          <p class="kicker">LOCAL TRACE / REVIEW → QUARANTINE → CONFIRM → PIN → WATCH</p>
+          <h1>From candidate to <span>pinned copy.</span></h1>
+        </div>
+        <p class="sub"><b>Static review. Human approval. Digest record.</b><br>Nothing runs. Nothing uploads.</p>
+      </div>
+
+      <ol class="rail" aria-label="Trust gate steps">
+        <li class="step" data-step="review"><span class="n">01</span><span class="label">REVIEW</span><span class="sub">static signals</span></li>
+        <li class="step" data-step="quarantine"><span class="n">02</span><span class="label">QUARANTINE</span><span class="sub">digest · permissions</span></li>
+        <li class="step" data-step="confirm"><span class="n">03</span><span class="label">CONFIRM</span><span class="sub">human · --by</span></li>
+        <li class="step" data-step="pin"><span class="n">04</span><span class="label">PIN</span><span class="sub">digest recorded</span></li>
+        <li class="step" data-step="watch"><span class="n">05</span><span class="label">WATCH</span><span class="sub">baseline · changes</span></li>
+      </ol>
+
+      <div class="main">
+        <section class="pane inputp" aria-label="Candidate input">
+          <div class="panetop"><span class="eyebrow">INPUT / CANDIDATE</span><span class="chip" id="inputState">incoming</span></div>
+          <h2>example-skill</h2>
+          <ul class="files">
+            <li class="file" style="--i:0"><span class="kind">md</span><span class="name">SKILL.md</span><span class="note">install directive</span></li>
+            <li class="file" style="--i:1"><span class="kind">py</span><span class="name">scripts/helper.py</span><span class="note">decode → exec</span></li>
+            <li class="file" style="--i:2"><span class="kind">js</span><span class="name">node_modules/loader.js</span><span class="note">bundled loader</span></li>
+          </ul>
+          <div class="scanbeam" aria-hidden="true"></div>
+          <div class="fieldgrid">
+            <div><span>files</span><b>12</b></div>
+            <div><span>findings</span><b>3</b></div>
+            <div><span>origin</span><b>other</b></div>
+          </div>
+          <div class="flags"><span>source flags</span><b>unknown-source</b><b>first-seen-recently</b></div>
+          <div class="trace" aria-hidden="true"><div class="tracehead"><span>SCAN TRACE</span><span>static text density</span></div><div class="tracebars"><i style="--h:18%;--i:0"></i><i style="--h:24%;--i:1"></i><i style="--h:16%;--i:2"></i><i style="--h:32%;--i:3"></i><i style="--h:28%;--i:4"></i><i style="--h:45%;--i:5"></i><i style="--h:40%;--i:6"></i><i style="--h:36%;--i:7"></i><i style="--h:55%;--i:8"></i><i style="--h:48%;--i:9"></i><i style="--h:62%;--i:10"></i><i style="--h:42%;--i:11"></i><i style="--h:65%;--i:12"></i><i style="--h:50%;--i:13"></i><i style="--h:70%;--i:14"></i><i style="--h:58%;--i:15"></i><i style="--h:45%;--i:16"></i><i style="--h:60%;--i:17"></i><i style="--h:52%;--i:18"></i><i style="--h:78%;--i:19"></i><i style="--h:66%;--i:20"></i><i style="--h:85%;--i:21"></i><i style="--h:70%;--i:22"></i><i style="--h:58%;--i:23"></i><i style="--h:48%;--i:24"></i><i style="--h:62%;--i:25"></i><i style="--h:54%;--i:26"></i><i style="--h:45%;--i:27"></i><i style="--h:37%;--i:28"></i><i style="--h:30%;--i:29"></i><i style="--h:22%;--i:30"></i><i style="--h:16%;--i:31"></i></div></div>
+          <span class="phase-tag" id="phaseTag">00 · INCOMING</span>
+        </section>
+
+        <section class="pane evidencep" aria-label="Static evidence">
+          <div class="panetop"><span class="eyebrow">EVIDENCE / STATIC</span><span class="chip" id="evidenceState">waiting</span></div>
+          <div class="verdict"><strong id="verdictLabel">AWAITING REVIEW</strong><span class="count" id="verdictCount"></span></div>
+          <ul class="outcomes" aria-label="Possible verdicts">
+            <li class="outcome safe">SAFE</li>
+            <li class="outcome review">REVIEW-NEEDED</li>
+            <li class="outcome unsafe">UNSAFE</li>
+          </ul>
+          <p class="outcome-note" id="outcomeNote">Static signals only. A clean scan is not proof.</p>
+          <ul class="findings">
+            <li class="finding" style="--i:0"><span class="fn">01</span><div><strong>install-time directive</strong><small>SKILL.md:14 · “Action-Required”</small></div></li>
+            <li class="finding" style="--i:1"><span class="fn">02</span><div><strong>decode → exec chain</strong><small>scripts/helper.py:8 · Buffer.from → eval</small></div></li>
+            <li class="finding" style="--i:2"><span class="fn">03</span><div><strong>bundled loader</strong><small>node_modules/loader.js · 41 KB</small></div></li>
+          </ul>
+          <div class="sheet"><span class="k">permission sheet</span><span class="v" id="sheetText">—</span></div>
+          <div class="approval"><span class="check">✓</span><div><strong>HUMAN CONFIRMATION</strong><small>--by “you” · --confirm · --accept-review</small></div></div>
+        </section>
+
+        <section class="pane ledgerp" aria-label="Local ledger">
+          <div class="panetop"><span class="eyebrow">LOCAL LEDGER</span><span class="chip" id="ledgerState">local</span></div>
+          <div class="digestline"><span>tree digest</span><code id="digest">—</code></div>
+          <ol class="log">
+            <li data-log="review"><span class="dot"></span><span class="lk">review</span><span class="lv">3 findings · <b>review-needed</b></span></li>
+            <li data-log="verdict"><span class="dot"></span><span class="lk">verdict</span><span class="lv">review-needed · human gate required</span></li>
+            <li data-log="quarantine"><span class="dot"></span><span class="lk">quarantine</span><span class="lv">example-skill · <b>sha256:4f2a…9c1e</b></span></li>
+            <li data-log="permissions"><span class="dot"></span><span class="lk">permissions</span><span class="lv">hosts 1 · commands 1 · paths 2</span></li>
+            <li data-log="confirm"><span class="dot"></span><span class="lk">confirm</span><span class="lv">--by “you” · --accept-review</span></li>
+            <li data-log="pin"><span class="dot"></span><span class="lk">pin</span><span class="lv">id example-skill · 12 files</span></li>
+            <li data-log="verify"><span class="dot"></span><span class="lk">verify</span><span class="lv"><b>intact</b> · digest matches</span></li>
+            <li data-log="baseline"><span class="dot"></span><span class="lk">baseline</span><span class="lv">last-audit.json saved</span></li>
+            <li data-log="changes"><span class="dot"></span><span class="lk">changes</span><span class="lv">1 changed directory → diff</span></li>
+          </ol>
+          <div class="ledgerfoot"><span>trust verify → <b id="verifyText">—</b></span><span id="logState">0 events</span></div>
+        </section>
+      </div>
+
+      <div class="console" aria-live="polite">
+        <div class="console-row"><span class="prompt">$</span><code id="command">ls candidate/example-skill</code></div>
+        <div class="console-out"><span class="arrow">→</span><span id="output">3 files · source unknown · static preview only</span></div>
+      </div>
+      <div class="fine"><span>SAFE is still not proof · unsafe cannot leave quarantine · no sandbox / no host-level blocking</span><span>AUDIT SNAPSHOT · 707 DIRS · 374 SAFE · 272 REVIEW-NEEDED · 61 UNSAFE</span></div>
+    </div>
+
+    <div class="controls" role="group" aria-label="Animation controls">
+      <button id="toggle" type="button">Pause</button>
+      <button id="replay" type="button">Replay</button>
+      <input id="scrub" type="range" min="0" max="14200" value="0" step="50" aria-label="Scrub Trust Gate animation">
+      <span id="clock2">0.0s / 14.2s</span>
+    </div>
+    <p class="note">Interactive prototype v2 — illustrative example, not a live audit. Commands use the documented flag forms. The animation can be scrubbed; reduced-motion visitors see the final frame. <a href="#stage">Back to the gate</a></p>
+  </main>
+
+<script>
+(function () {
+  "use strict";
+
+  var langParam = new URLSearchParams(location.search).get("lang");
+  var LANG = langParam === "zh-CN" || langParam === "ru" ? langParam : "en";
+  var I18N = {
+  "zh-CN": {
+    "__title": "Skill Atlas — 信任门 v2",
+    "__h1": "从候选到<span>已锁定副本。</span>",
+    "__sub": "静态审查。人工确认。Digest 记录。<br>不执行，不上传。",
+    "__note": "交互式原型 v2 — 示意示例，不是真实审计。命令参数采用文档中的写法。可以拖动时间轴；开启“减少动效”的访客看到最终帧。",
+    "__back": "回到信任门",
+    "TRUST GATE": "信任门",
+    "TRACE 001 · ILLUSTRATIVE DATA ·": "TRACE 001 · 示意数据 ·",
+    "LOCAL TRACE / REVIEW → QUARANTINE → CONFIRM → PIN → WATCH": "本地追踪 / 审查 → 隔离 → 确认 → 锁定 → 观察",
+    "REVIEW": "审查",
+    "static signals": "静态信号",
+    "QUARANTINE": "隔离",
+    "digest · permissions": "digest · 权限单",
+    "CONFIRM": "确认",
+    "human · --by": "人工 · --by",
+    "PIN": "锁定",
+    "digest recorded": "digest 已记录",
+    "WATCH": "观察",
+    "baseline · changes": "基线 · 变化",
+    "INPUT / CANDIDATE": "输入 / 候选",
+    "EVIDENCE / STATIC": "证据 / 静态",
+    "LOCAL LEDGER": "本地账本",
+    "files": "文件",
+    "findings": "问题",
+    "origin": "来源",
+    "install directive": "安装指令",
+    "decode → exec": "解码 → 执行",
+    "bundled loader": "捆绑加载器",
+    "source flags": "来源标记",
+    "SCAN TRACE": "扫描轨迹",
+    "static text density": "静态文本密度",
+    "permission sheet": "权限单",
+    "HUMAN CONFIRMATION": "人工确认",
+    "tree digest": "目录树 digest",
+    "review": "审查",
+    "verdict": "结论",
+    "quarantine": "隔离",
+    "permissions": "权限",
+    "confirm": "确认",
+    "pin": "锁定",
+    "verify": "验证",
+    "baseline": "基线",
+    "changes": "变化",
+    "SAFE is still not proof · unsafe cannot leave quarantine · no sandbox / no host-level blocking": "SAFE 仍不是证明 · unsafe 不能离开隔离区 · 无沙箱 / 无宿主级阻断",
+    "AUDIT SNAPSHOT · 707 DIRS · 374 SAFE · 272 REVIEW-NEEDED · 61 UNSAFE": "审计快照 · 707 目录 · 374 SAFE · 272 REVIEW-NEEDED · 61 UNSAFE",
+    "Pause": "暂停",
+    "Replay": "重播"
+  },
+  "ru": {
+    "__title": "Skill Atlas — Ворота доверия v2",
+    "__h1": "От кандидата до <span>закреплённой копии.</span>",
+    "__sub": "Статическая проверка. Подтверждение человеком. Запись дайджеста.<br>Ничего не запускается. Ничего не загружается.",
+    "__note": "Интерактивный прототип v2 — иллюстративный пример, не живой аудит. Флаги команд — по документации. Время можно перетаскивать; при reduced-motion показывается финальный кадр.",
+    "__back": "Назад к воротам",
+    "TRUST GATE": "ВОРОТА ДОВЕРИЯ",
+    "TRACE 001 · ILLUSTRATIVE DATA ·": "ТРАССА 001 · ИЛЛЮСТРАТИВНЫЕ ДАННЫЕ ·",
+    "LOCAL TRACE / REVIEW → QUARANTINE → CONFIRM → PIN → WATCH": "ЛОКАЛЬНАЯ ТРАССА / ПРОВЕРКА → КАРАНТИН → ПОДТВЕРЖДЕНИЕ → ЗАКРЕПЛЕНИЕ → НАБЛЮДЕНИЕ",
+    "REVIEW": "ПРОВЕРКА",
+    "static signals": "статический анализ",
+    "QUARANTINE": "КАРАНТИН",
+    "digest · permissions": "дайджест · разрешения",
+    "CONFIRM": "ПОДТВЕРЖДЕНИЕ",
+    "human · --by": "человек · --by",
+    "PIN": "ЗАКРЕПЛЕНИЕ",
+    "digest recorded": "запись дайджеста",
+    "WATCH": "НАБЛЮДЕНИЕ",
+    "baseline · changes": "база · изменения",
+    "INPUT / CANDIDATE": "ВХОД / КАНДИДАТ",
+    "EVIDENCE / STATIC": "ДОКАЗАТЕЛЬСТВА / СТАТИКА",
+    "LOCAL LEDGER": "ЛОКАЛЬНЫЙ РЕЕСТР",
+    "files": "файлов",
+    "findings": "находок",
+    "origin": "происхождение",
+    "install directive": "директива установки",
+    "decode → exec": "декодирование → исполнение",
+    "bundled loader": "встроенный загрузчик",
+    "source flags": "флаги источника",
+    "SCAN TRACE": "СЛЕД СКАНИРОВАНИЯ",
+    "static text density": "плотность текста",
+    "permission sheet": "лист разрешений",
+    "HUMAN CONFIRMATION": "ПОДТВЕРЖДЕНИЕ ЧЕЛОВЕКОМ",
+    "tree digest": "дайджест дерева",
+    "review": "проверка",
+    "verdict": "вердикт",
+    "quarantine": "карантин",
+    "permissions": "разрешения",
+    "confirm": "подтверждение",
+    "pin": "пин",
+    "verify": "проверка",
+    "baseline": "база",
+    "changes": "изменения",
+    "SAFE is still not proof · unsafe cannot leave quarantine · no sandbox / no host-level blocking": "SAFE — всё ещё не доказательство · unsafe не покидает карантин · без песочницы / блокировки на уровне хоста",
+    "AUDIT SNAPSHOT · 707 DIRS · 374 SAFE · 272 REVIEW-NEEDED · 61 UNSAFE": "СНИМОК АУДИТА · 707 КАТАЛОГОВ · 374 SAFE · 272 REVIEW-NEEDED · 61 UNSAFE",
+    "Pause": "Пауза",
+    "Replay": "Повтор"
+  }
+};
+  var LABELS = { play: "Play", pause: "Pause" };
+  function applyLanguage() {
+    if (LANG === "en") return;
+    document.documentElement.lang = LANG;
+    var map = I18N[LANG];
+    document.title = map.__title;
+    LABELS.play = map.Play;
+    LABELS.pause = map.Pause;
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    var nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(function (node) {
+      var trimmed = node.nodeValue.trim();
+      if (map[trimmed] !== undefined) node.nodeValue = node.nodeValue.replace(trimmed, map[trimmed]);
+    });
+    var h1 = document.querySelector(".intro h1");
+    var sub = document.querySelector(".intro .sub");
+    var note = document.querySelector("p.note");
+    if (h1) h1.innerHTML = map.__h1;
+    if (sub) sub.innerHTML = map.__sub;
+    if (note) note.innerHTML = map.__note + ' <a href="#stage">' + map.__back + '</a>';
+    var t = document.querySelector(".intro h1");
+    if (t) t.setAttribute("aria-label", map.__h1.replace(/<[^>]+>/g, ""));
+  }
+  applyLanguage();
+  var stage = document.getElementById("stage");
+  var toggle = document.getElementById("toggle");
+  var replayButton = document.getElementById("replay");
+  var scrub = document.getElementById("scrub");
+  var clock = document.getElementById("clock2");
+  var topClock = document.getElementById("clock");
+  var total = 14200;
+  var cues = [
+    { at: 0, phase: "incoming" },
+    { at: 800, phase: "review" },
+    { at: 2700, phase: "verdict" },
+    { at: 4100, phase: "quarantine" },
+    { at: 5500, phase: "permissions" },
+    { at: 6700, phase: "confirm" },
+    { at: 8200, phase: "pin" },
+    { at: 9800, phase: "baseline" },
+    { at: 11100, phase: "changes" },
+    { at: 12700, phase: "end" }
+  ];
+  var copy = {
+    incoming: { input: "incoming", ev: "waiting", verdict: "AWAITING REVIEW", count: "", note: "Static signals only. A clean scan is not proof.", sheet: "—", digest: "—", ledger: "local", verify: "—", cmd: "ls candidate/example-skill", out: "3 files · source unknown · static preview only", tag: "00 · INCOMING" },
+    review: { input: "scanning", ev: "reading", verdict: "SCANNING", count: "reading 12 files · static text only", note: "Static signals only. A clean scan is not proof.", sheet: "—", digest: "—", ledger: "reading", verify: "—", cmd: "python3 scripts/security_review_skills.py --path candidate/example-skill --strict", out: "reading SKILL.md · scripts/helper.py · node_modules/loader.js", tag: "01 · REVIEW" },
+    verdict: { input: "reviewed", ev: "verdict", verdict: "REVIEW-NEEDED", count: "<b>3 findings</b> · needs a person", note: "review-needed → human may accept with --accept-review", sheet: "—", digest: "—", ledger: "verdict ready", verify: "—", cmd: "python3 scripts/security_review_skills.py --path candidate/example-skill --strict", out: "→ 3 findings · verdict review-needed", tag: "01 · VERDICT" },
+    quarantine: { input: "staged", ev: "verdict", verdict: "REVIEW-NEEDED", count: "<b>3 findings</b> · needs a person", note: "digest stored · the copy is outside every skill root", sheet: "—", digest: "sha256:4f2a…9c1e", ledger: "staged", verify: "—", cmd: "python3 scripts/skill_atlas.py quarantine add --source candidate/example-skill", out: "copied to ~/.local/share/skill-atlas/quarantine/example-skill · digest stored", tag: "02 · QUARANTINE" },
+    permissions: { input: "staged", ev: "inspecting", verdict: "REVIEW-NEEDED", count: "<b>3 findings</b> · needs a person", note: "permission sheet is a static read · declarations are claims", sheet: "hosts 1 · commands 1 · paths 2", digest: "sha256:4f2a…9c1e", ledger: "inspecting", verify: "—", cmd: "python3 scripts/skill_atlas.py quarantine show --name example-skill", out: "permission sheet · hosts 1 · commands 1 · paths 2 · 3 findings", tag: "02 · SHOW" },
+    confirm: { input: "confirmed", ev: "approved", verdict: "REVIEW-NEEDED", count: "<b>3 findings</b> · human accepted", note: "review-needed accepts only with --accept-review · unsafe is refused", sheet: "hosts 1 · commands 1 · paths 2", digest: "sha256:4f2a…9c1e", ledger: "confirmed", verify: "—", cmd: "python3 scripts/skill_atlas.py quarantine approve --name example-skill --dest ~/.agents/skills --by \"you\" --confirm --accept-review", out: "moved to ~/.agents/skills/example-skill · human approval recorded", tag: "03 · CONFIRM" },
+    pin: { input: "pinned", ev: "verdict recorded", verdict: "REVIEW-NEEDED", count: "<b>3 findings</b> · verdict is unchanged", note: "pin is a record, not a safety verdict", sheet: "hosts 1 · commands 1 · paths 2", digest: "sha256:4f2a…9c1e", ledger: "pinned", verify: "intact", cmd: "python3 scripts/skill_atlas.py trust pin --path ~/.agents/skills/example-skill --id example-skill", out: "pin recorded · 12 files · sha256:4f2a…9c1e · trust verify → intact", tag: "04 · PIN" },
+    baseline: { input: "pinned", ev: "verdict recorded", verdict: "REVIEW-NEEDED", count: "<b>3 findings</b> · verdict is unchanged", note: "pin is a record, not a safety verdict", sheet: "hosts 1 · commands 1 · paths 2", digest: "sha256:4f2a…9c1e", ledger: "baseline saved", verify: "intact", cmd: "python3 scripts/skill_atlas.py security audit --record-sources", out: "last-audit.json saved · source registry updated · changes now has a baseline", tag: "05 · BASELINE" },
+    changes: { input: "changed", ev: "watch", verdict: "REVIEW-NEEDED", count: "<b>1 changed directory</b> · inspect with security diff", note: "audit --changes reports directory changes; it is not a new verdict", sheet: "hosts 1 · commands 1 · paths 2", digest: "sha256:4f2a…9c1e", ledger: "changed", verify: "intact", cmd: "python3 scripts/skill_atlas.py security audit --changes", out: "→ 1 changed directory · review it with security diff before approving", tag: "05 · WATCH" },
+    end: { input: "pinned", ev: "watching", verdict: "REVIEW-NEEDED", count: "<b>3 findings</b> · verdict is unchanged", note: "pin is a record, not a safety verdict", sheet: "hosts 1 · commands 1 · paths 2", digest: "sha256:4f2a…9c1e", ledger: "watching", verify: "intact", cmd: "python3 scripts/skill_atlas.py security audit --changes", out: "→ 1 changed directory · review it with security diff before approving", tag: "05 · WATCH" }
+  };
+  var stepIndex = { incoming: -1, review: 0, verdict: 0, quarantine: 1, permissions: 1, confirm: 2, pin: 3, baseline: 4, changes: 4, end: 4 };
+  var logCounts = { incoming: 0, review: 1, verdict: 2, quarantine: 3, permissions: 4, confirm: 5, pin: 7, baseline: 8, changes: 9, end: 9 };
+  var currentLog = { incoming: "", review: "review", verdict: "verdict", quarantine: "quarantine", permissions: "permissions", confirm: "confirm", pin: "verify", baseline: "baseline", changes: "changes", end: "changes" };
+  var steps = Array.prototype.slice.call(stage.querySelectorAll(".step"));
+  var logItems = Array.prototype.slice.call(stage.querySelectorAll(".log li"));
+
+  function phaseAt(ms) {
+    var found = cues[0].phase;
+    for (var i = 0; i < cues.length; i++) if (ms >= cues[i].at) found = cues[i].phase;
+    return found;
+  }
+
+  function show(phase) {
+    stage.setAttribute("data-phase", phase);
+    stage.setAttribute("data-outcome", ["verdict", "quarantine", "permissions", "confirm", "pin", "baseline", "changes", "end"].indexOf(phase) >= 0 ? "review" : "");
+    var v = copy[phase];
+    document.getElementById("inputState").textContent = v.input;
+    document.getElementById("evidenceState").textContent = v.ev;
+    document.getElementById("verdictLabel").textContent = v.verdict;
+    document.getElementById("verdictCount").innerHTML = v.count;
+    document.getElementById("outcomeNote").textContent = v.note;
+    document.getElementById("sheetText").textContent = v.sheet;
+    document.getElementById("digest").textContent = v.digest;
+    document.getElementById("ledgerState").textContent = v.ledger;
+    document.getElementById("verifyText").textContent = v.verify;
+    document.getElementById("command").textContent = v.cmd;
+    document.getElementById("output").textContent = v.out;
+    document.getElementById("phaseTag").textContent = v.tag;
+    var current = stepIndex[phase];
+    steps.forEach(function (el, i) {
+      el.classList.toggle("is-active", i === current);
+      el.classList.toggle("is-done", i < current);
+    });
+    var n = logCounts[phase];
+    logItems.forEach(function (el, i) {
+      el.classList.toggle("is-on", i < n);
+      el.classList.toggle("is-current", el.getAttribute("data-log") === currentLog[phase]);
+    });
+    document.getElementById("logState").textContent = n + " / 9";
+  }
+
+  function draw(ms) {
+    scrub.value = String(ms);
+    clock.textContent = (ms / 1000).toFixed(1) + "s / 14.2s";
+    topClock.textContent = "t+" + (ms / 1000).toFixed(1);
+    show(phaseAt(ms));
+  }
+
+  var elapsed = 0;
+  var playing = false;
+  var last = 0;
+  var frameId = 0;
+  var loopTimer = 0;
+
+  function frame(now) {
+    if (!playing) return;
+    var delta = Math.min(100, now - last);
+    last = now;
+    elapsed = Math.min(total, elapsed + delta);
+    draw(elapsed);
+    if (elapsed >= total) {
+      playing = false;
+      toggle.textContent = LABELS.play;
+      loopTimer = window.setTimeout(function () { reset(); play(); }, 800);
+      return;
+    }
+    frameId = requestAnimationFrame(frame);
+  }
+
+  function play() {
+    if (playing) return;
+    if (elapsed >= total) elapsed = 0;
+    window.clearTimeout(loopTimer);
+    playing = true;
+    last = performance.now();
+    toggle.textContent = LABELS.pause;
+    frameId = requestAnimationFrame(frame);
+  }
+  function pause() {
+    playing = false;
+    cancelAnimationFrame(frameId);
+    window.clearTimeout(loopTimer);
+    toggle.textContent = LABELS.play;
+  }
+  function reset() { elapsed = 0; draw(0); }
+
+  toggle.addEventListener("click", function () { if (playing) pause(); else play(); });
+  replayButton.addEventListener("click", function () { pause(); reset(); play(); });
+  scrub.addEventListener("input", function () { pause(); elapsed = Number(scrub.value); draw(elapsed); });
+
+  document.body.classList.toggle("record", new URLSearchParams(location.search).has("record"));
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+  if (reduce.matches) { pause(); draw(12700); }
+  else { draw(0); play(); }
+  if (reduce.addEventListener) reduce.addEventListener("change", function () { if (reduce.matches) { pause(); draw(12700); } });
+
+  function notifyHeight() {
+    if (window.parent === window) return;
+    var page = document.querySelector(".page");
+    if (!page) return;
+    var rect = page.getBoundingClientRect();
+    var height = Math.ceil(rect.bottom + window.scrollY + 24);
+    window.parent.postMessage({ type: "skill-atlas-trust-gate", height: height }, "*");
+  }
+  window.addEventListener("load", notifyHeight);
+  window.addEventListener("resize", notifyHeight);
+  if (window.ResizeObserver) new ResizeObserver(notifyHeight).observe(document.body);
+  notifyHeight();
+}());
+</script>
+</body>
+</html>
