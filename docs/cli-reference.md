@@ -142,6 +142,21 @@ The scanner includes `node_modules` in the pin digest and review traversal. For
 vendored files it reports only a same-file encoded/compressed + execution chain
 (`hidden-payload-chain`) and a single `bundled-dependencies` finding.
 
+## Plain-language card for non-technical users
+
+```bash
+python3 <skill-root>/scripts/skill_atlas.py security explain \
+  --path /path/to/skill --lang zh --format json
+```
+
+`security explain` runs the same static review for one directory and turns it
+into a short everyday-language card: a `decision` (`do-not-install`,
+`ask-someone` or `no-obvious-problem`), plain `what_it_may_do` bullets, next
+steps, and a not-proof limit. `--details` adds raw rule names/line numbers to
+the text; the JSON always has `details` for an agent or expert. It does not
+create a new verdict or execute the skill. See
+[Security explain](security-explain.md).
+
 Compare two local skill versions before applying an update:
 
 ```bash
@@ -174,9 +189,9 @@ runs one **operator-supplied** command in a `--network none`, read-only-root
 container with a read-only `/candidate` mount, tmpfs `/work`/`/tmp`, uid
 65534, all capabilities dropped, no-new-privileges, and CPU/memory/PID limits.
 It records stdout/stderr (capped, hashed) and the exit code to a local JSON
-record. It is a first pilot: no syscall or packet tracing, not a VM, not proof
-of safety. Optional `--trace` adds a `strace` summary (execve/connect and
-unlink/rename) and needs an image with `strace`; see
+record. It is a first pilot, not a VM and not proof of safety. Optional
+`--trace` adds a `strace` summary (execve/connect and unlink/rename) and needs
+an image with `strace`; there is no packet capture. See
 [Sandbox trial](sandbox-trial.md).
 
 ## Permission declaration
