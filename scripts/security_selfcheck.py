@@ -73,6 +73,12 @@ def audit(roots: list[str] | None = None, strict: bool = False,
         verdicts[verdict] += 1
         urls = sorted({record.upstream_url for record in instances if record.upstream_url})
         permissions = security_permissions.extract(path, findings)
+        try:
+            declaration = security_permissions.compare_with_declaration(
+                permissions, security_permissions.read_declaration(path))
+        except ValueError as exc:
+            declaration = {"status": "invalid", "declared": None, "mismatches": {},
+                           "notes": [str(exc)]}
         file_hashes = {info["sha256"] for info in snapshot["files"].values()
                        if info.get("sha256")}
         file_names = {Path(name).name.lower() for name in snapshot["files"]}
@@ -82,6 +88,7 @@ def audit(roots: list[str] | None = None, strict: bool = False,
             ioc_hits.append(instances[0].name)
         entries.append({
             "permissions": permissions,
+            "permission_declaration": declaration,
             "ioc": {"status": "hit" if ioc_matches else "clean",
                     "matches": ioc_matches},
             "name": instances[0].name,
@@ -114,6 +121,13 @@ def audit(roots: list[str] | None = None, strict: bool = False,
         registry_data = security_sources.load(registry)
     source_summary = security_sources.annotate(entries, registry_data, collisions)
     flag_counts = Counter(flag for entry in entries for flag in entry["source"]["flags"])
+    declaration_counts = Counter(entry.get("permission_declaration", {}).get("status", "missing")
+                                 for entry in entries)
+    undeclared_entries = sum(
+        1 for entry in entries
+        if any(values for key, values in
+               (entry.get("permission_declaration", {}).get("mismatches") or {}).items()
+               if key.startswith("undeclared_")))
     type_counts = Counter(kind for entry in entries for kind in entry["source"]["types"])
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -128,6 +142,8 @@ def audit(roots: list[str] | None = None, strict: bool = False,
             "source_flags": dict(flag_counts.most_common()),
             "source_types": dict(type_counts.most_common()),
             "source_registry": source_summary,
+            "permission_declarations": {"status_counts": dict(declaration_counts),
+                                         "entries_with_undeclared": undeclared_entries},
             "ioc": {"indicator_count": ioc_feed["count"], "hit_entries": len(ioc_hits),
                     "hit_names": sorted(set(ioc_hits))[:50]},
         },

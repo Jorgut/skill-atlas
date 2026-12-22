@@ -141,6 +141,22 @@ otherwise `clean`. It never applies anything: `confirmation_required` is always
 true and `applied` false.  Show the diff and get explicit human confirmation
 before replacing any installed skill.
 
+## Permission declaration
+
+```bash
+python3 <skill-root>/scripts/skill_atlas.py security permissions --path /path/to/skill --format json
+```
+
+`security permissions` prints the static permission sheet (hosts, read/write
+paths, commands, install commands, credential rules) and, when the skill has an
+optional `permissions.json` (`schema_version: 1`; keys `network`, `read`,
+`write`, `exec`, `install`), compares declared vs statically observed values
+as `undeclared_*` / `unused_*`. `security audit` adds
+`permission_declaration` and summary counts. Network declarations accept exact
+hosts or `*.example.org`. The comparison is a text heuristic; declarations are
+not enforced and a no-declaration result is not a red flag. See
+[Permission fence](permission-fence.md).
+
 ## Quarantine
 
 Stage a candidate skill in a local quarantine directory and move it into a
