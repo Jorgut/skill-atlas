@@ -57,7 +57,7 @@ Skill Atlas 还回答第二个问题：*这个 Skill 能不能信，审过之后
 
 **边界。** 信任层是静态的：不运行 Skill 代码，没有沙箱，也不阻止宿主加载另一个目录。`safe` 不是安全证明，`review-needed` 表示需要人看，`unsafe` 不应离开隔离区。宿主级强制需要 hook 或沙箱，Skill Atlas 自己并不提供。参见[安全自查](docs/security-self-check-2026-12-22.md)、[trust pins](docs/trust-pins.md)、[隔离区](docs/cli-reference.md#quarantine)、[匿名信誉共享](docs/reputation-sharing.md)和[权限围栏](docs/permission-fence.md)。
 
-## 0.37.0-beta 主要更新
+## 0.38.0-beta 主要更新
 
 0.26–0.37 这条 beta 线为环境图谱补上了本地「技能信任层」：
 
@@ -649,7 +649,7 @@ python3 -m unittest discover -s tests -v
 
 ## 状态
 
-Skill Atlas 当前为 `0.37.0-beta`。在稳定版发布前，接口和平台适配器可能发生变化。
+Skill Atlas 当前为 `0.38.0-beta`。在稳定版发布前，接口和平台适配器可能发生变化。
 
 ## 版权与许可证
 

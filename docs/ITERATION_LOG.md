@@ -1,7 +1,7 @@
 # Iteration log
 
-Last updated: 2026-12-07
-Current release: **0.37.0-beta**
+Last updated: 2026-12-22
+Current release: **0.38.0-beta**
 Source checkout: `/Users/aj/Jorgut-skills/skill-atlas`
 Deployment copy: `~/.cc-switch/skills/skill-atlas`
 
@@ -57,6 +57,7 @@ open.
 | 0.35.0 | #115 | Origin classification (codex-system / vendor-import / plugin-cache / loadable / other) and refreshed 0.34 self-check | Directory-class hint, not proof of who installed |
 | 0.36.0 | #117 | Split screen/clipboard access out of credential-store-target (screenshot skill review) | screen-or-clipboard-access is review-needed, not a credential store |
 | 0.37.0 | #119 | Pre-install workflow at the top of SKILL.md and `security audit --changes` snapshot deltas | Pure-skill reminder, not host enforcement; --changes needs a saved baseline |
+| 0.38.0 | #123 | Signal Desk homepage redesign: terminal security-audit hero, trust-ledger sections, dark blue/lime system; README hero no longer a city map | The Singapore Marina Bay map did not match a local skill trust ledger; the new hero is built from the product itself |
 
 
 ## Version note (2026-12-07)

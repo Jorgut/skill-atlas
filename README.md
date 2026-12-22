@@ -57,7 +57,7 @@ Skill Atlas also answers a second question: *can this skill be trusted, and has 
 
 **Limits.** The trust layer is static: it runs no skill code, has no sandbox and does not block a host from loading another directory. A `safe` verdict is not proof of safety, `review-needed` means a person should look, and `unsafe` should not leave quarantine. Host-level enforcement would need a hook or sandbox that Skill Atlas does not provide. See [the security self-check](docs/security-self-check-2026-12-22.md), [trust pins](docs/trust-pins.md), [quarantine](docs/cli-reference.md#quarantine), [reputation sharing](docs/reputation-sharing.md) and [permission fence](docs/permission-fence.md).
 
-## What's new in 0.37.0-beta
+## What's new in 0.38.0-beta
 
 The 0.26–0.37 beta line adds a local skill trust layer to the environment atlas:
 
@@ -669,7 +669,7 @@ The next iteration is scoped in [Evidence-Driven Agent Workflows](docs/roadmap-e
 
 ## Status
 
-Skill Atlas is currently `0.37.0-beta`. Interfaces and platform adapters may change before the stable release.
+Skill Atlas is currently `0.38.0-beta`. Interfaces and platform adapters may change before the stable release.
 
 ## Copyright and license
 
