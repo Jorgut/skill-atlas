@@ -164,3 +164,39 @@ Next candidates for rule work: fixture/test paths; build/cache cleanup targets
 (`dist`, `build`, `.venv`, `__pycache__`, `$dist_root`); `do not … leak`
 guidance phrases; `curl … | sh` used inside a grep regex or a quoted example;
 and minified HTTP-client `method:"POST"` plus `password` field.
+
+## Third pass — remaining context gaps (2026-12-22)
+
+Applied after the second pass. All changes only downgrade `unsafe` to
+`review-needed`; none remove a rule or mark something safe.
+
+- test/fixture paths (`tests`, `evals`, `fixtures`, `examples`, ...) cap all
+  unsafe findings at review-needed;
+- destructive-rm also downgrades build/cache cleanup targets: `.venv`, `venv`,
+  `__pycache__`, `dist`, `dist_root`, `build`, `bundle.html`, `.wrangler/state`,
+  `seed_stage`;
+- prompt-injection guidance now also covers `do not` wording and Markdown table
+  rows; `action-required` mentioned in guidance prose is review-needed;
+- secret-path and curl-pipe-shell inside Markdown code blocks are review-needed;
+- credential-upload with `method:"POST"` and a `password` field, but no
+  upload/send/exfiltrate verb, is review-needed (the minified HTTP-client case);
+- no new rule drop; executable true positives still earn unsafe.
+
+Re-audit source: `.../skill-atlas-security-self-check-2026-12-22-v9-rule-precision2.json`.
+
+**v8 → v9 on the same 709 directories: unsafe 24 → 7, review-needed 310 → 327,
+safe 375 → 375; 17 unsafe → review-needed, 0 safe → unsafe.
+Distinct unsafe digests: 16 → 4.**
+
+Remaining four distinct unsafe candidates:
+
+| Candidate | Evidence | Disposition |
+| --- | --- | --- |
+| youtube-clipper | installer removes old `$SKILL_DIR` and contents during reinstall (3 destructive-rm hits left) | context-dependent: real installer cleanup |
+| web-artifacts-builder | `node -e "` edits tsconfig in a build script (2 remote-exec) | likely benign build helper |
+| gcp-spark-troubleshooting | `return eval(self._code, namespace)` | unresolved: evaluate diagnostic expression; source review |
+| skill-atlas | self-scan: docs/rule names, docstring `rm -rf`, own test strings (3 destructive-rm, 2 credential-upload, 1 secret-path) | likely FP: self-reference noise |
+
+No candidate is declared malicious. Further blanket rule tweaks would risk
+weakening true positives; the next step should be manual review of these four,
+not another rule pass.
