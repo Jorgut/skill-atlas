@@ -123,6 +123,8 @@ command is otherwise read-only and never executes a skill or uses the network.
 
 Each entry also has `origin` (`codex-system`, `vendor-import`, `plugin-cache`, `loadable`, `other`); the summary has `origin_counts`, `root_classes` and `maintenance_classes`. It is a directory-class hint, not proof of who installed a skill.
 
+Each entry now also has `unsafe_rules` (rule counts that actually made the verdict `unsafe`); the exported top-50 findings are sorted unsafe-first, and `summary.unique_digest_verdicts` counts distinct content digests rather than directory records. See [the first-pass triage](security-triage-2026-12-22.md).
+
 Change detection uses a local snapshot (`~/.local/share/skill-atlas/last-audit.json`,
 override with `--snapshot PATH`):
 

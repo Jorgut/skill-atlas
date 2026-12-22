@@ -5,6 +5,8 @@ hardened for the campaign's structural signals and a read-only self-check was
 run over the skills installed on this machine. This page records the method and
 the first and latest results, not a claim that any particular skill is malicious.
 
+First-pass triage: [Unsafe-verdict triage](security-triage-2026-12-22.md).
+
 ## What the check does
 
 ```bash
