@@ -1,7 +1,7 @@
 # Iteration log
 
 Last updated: 2026-12-22
-Current release: **0.39.0-beta**
+Current release: **0.40.0-beta**
 Source checkout: `/Users/aj/Jorgut-skills/skill-atlas`
 Deployment copy: `~/.cc-switch/skills/skill-atlas`
 
@@ -59,6 +59,7 @@ open.
 | 0.37.0 | #119 | Pre-install workflow at the top of SKILL.md and `security audit --changes` snapshot deltas | Pure-skill reminder, not host enforcement; --changes needs a saved baseline |
 | 0.38.0 | #123 | Signal Desk homepage redesign: terminal security-audit hero, trust-ledger sections, dark blue/lime system; README hero no longer a city map | The Singapore Marina Bay map did not match a local skill trust ledger; the new hero is built from the product itself |
 | 0.39.0 | #125 | Homepage Trust Gate animation embedded on the Signal Desk site in all three locales; 14.2 s interactive review → quarantine → confirm → pin → watch flow (iframe, ?lang, height postMessage) | Corrected v1 logic: documented quarantine flags, verdict stays review-needed, baseline before --changes, unsafe refused |
+| 0.40.0 | #127 | Host hook guard proof of concept: optional Codex/Claude Code PreToolUse adapter that denies common writes into skill roots; warn/block modes; docs + 17 tests | Not installed by default; a guardrail, not a sandbox or complete enforcement boundary; synthetic contract tests only |
 
 
 ## Version note (2026-12-07)

@@ -57,9 +57,9 @@ Skill Atlas also answers a second question: *can this skill be trusted, and has 
 
 **Limits.** The trust layer is static: it runs no skill code, has no sandbox and does not block a host from loading another directory. A `safe` verdict is not proof of safety, `review-needed` means a person should look, and `unsafe` should not leave quarantine. An optional [host hook guard](docs/host-hook-guard.md) proof of concept can deny common writes into skill roots when a host hook is installed; it is not installed by default and is not a complete enforcement boundary. A sandbox is not provided. See [the security self-check](docs/security-self-check-2026-12-22.md), [trust pins](docs/trust-pins.md), [quarantine](docs/cli-reference.md#quarantine), [reputation sharing](docs/reputation-sharing.md) and [permission fence](docs/permission-fence.md).
 
-## What's new in 0.39.0-beta
+## What's new in 0.40.0-beta
 
-The 0.26–0.39 beta line adds a local skill trust layer to the environment atlas:
+The 0.26–0.40 beta line adds a local skill trust layer to the environment atlas:
 
 - **0.26** — structural red-flag scanner (install-time directives, encoded/compressed exec chains, bundled loaders), `security audit` self-check, `trust pin` digests that include `node_modules`
 - **0.27** — source ledger (first seen, source flags, owners) and static permission sheet
@@ -73,6 +73,7 @@ The 0.26–0.39 beta line adds a local skill trust layer to the environment atla
 - **0.37** — pre-install workflow at the top of SKILL.md and `security audit --changes`
 - **0.38** — Signal Desk website redesign; the README hero now uses the terminal audit hero instead of a city map
 - **0.39** — the interactive 14.2 s Trust Gate animation embedded on all three homepages (review → quarantine → confirm → pin → watch)
+- **0.40** — optional host hook guard proof of concept (Codex / Claude Code `PreToolUse`) to deny common skill-root writes
 
 Full 2026-12-22 self-check: [docs/security-self-check-2026-12-22.md](docs/security-self-check-2026-12-22.md). Step-by-step history: [docs/ITERATION_LOG.md](docs/ITERATION_LOG.md).
 
@@ -671,7 +672,7 @@ The next iteration is scoped in [Evidence-Driven Agent Workflows](docs/roadmap-e
 
 ## Status
 
-Skill Atlas is currently `0.39.0-beta`. Interfaces and platform adapters may change before the stable release.
+Skill Atlas is currently `0.40.0-beta`. Interfaces and platform adapters may change before the stable release.
 
 ## Copyright and license
 
