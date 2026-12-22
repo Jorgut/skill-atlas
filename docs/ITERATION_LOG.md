@@ -1,7 +1,7 @@
 # Iteration log
 
 Last updated: 2026-12-07
-Current release: **0.32.0-beta**
+Current release: **0.33.0-beta**
 Source checkout: `/Users/aj/Jorgut-skills/skill-atlas`
 Deployment copy: `~/.cc-switch/skills/skill-atlas`
 
@@ -52,6 +52,7 @@ open.
 | 0.30.0 | #104 | Local IOC feed import (`security ioc import/list`) and matching in `security audit` | Local only; no upload; a hit is a review prompt, not proof |
 | 0.31.0 | #106 | `trust pin/approve --commit --tag` provenance and offline Git `%G?` signature status in verify | Local git trust only; no fetch; signature is not safety |
 | 0.32.0 | #108 | Declared `permissions.json` and static undeclared/unused comparison; permission-fence design note | Detection only; declarations are claims and are not enforced |
+| 0.33.0 | #110 | Anonymous reputation export/import, reputation annotations, hash stability; Skill Atlas's own permissions.json | Local, voluntary files; no upload, no ranking; imports are unverified claims |
 
 
 ## Version note (2026-12-07)
