@@ -151,10 +151,25 @@ Its `changes` block reports `status: no-baseline`, `saved: true`; a later
 `security audit --changes` will list new, changed and removed directories. The
 first snapshot is only a baseline, not evidence that nothing else will appear.
 
+## Rule-precision run (2026-12-22)
+
+After the first unsafe-verdict triage, five noisy rules were tightened:
+Markdown-only credential uploads and Markdown-code remote-exec are review-needed;
+quoted guidance for prompt-injection/secret-path is review-needed; temp-dir
+`rm -rf` cleanup is review-needed; and `destructive-rm` no longer matches an
+unrelated later `-r`/`-f` token on the line. Re-running over the current
+inventory (710 directories; ten new/seven removed plugin-cache dirs) gives
+**unsafe 24, review-needed 310, safe 376** and 16 unique unsafe digests.
+On the 700 directories shared with the previous run: 37 unsafe → review-needed,
+0 safe → unsafe. See [the triage report](security-triage-2026-12-22.md).
+This is a precision improvement, not a safety clearance.
+
 ## Limits
 
-- Static only: nothing was executed and there is no sandbox detonation. The
-  sandbox trial is a design note only (`docs/sandbox-trial.md`).
+- This audit is static only: nothing in it was executed. The optional Docker
+  sandbox trial (and its `--trace` mode) is a separate, explicit operator action
+  (`docs/sandbox-trial.md`); it is not part of `security audit` and is not proof
+  of safety.
 - Source types, repo age, hash stability, permission declarations and the
   static permission sheet are local heuristics (no network metadata), and are
   not runtime enforcement. A declaration is a claim; agents can still install

@@ -5,6 +5,13 @@ Source: the v5 `security audit` report of 2026-12-22:
 This is a first pass, not a complete review. Verdicts are **static signals**, not
 proof of malicious intent; none of these candidates was executed for this pass.
 
+**Follow-up applied the same day:** five rule definitions were tightened from this
+triage (documentation/guidance context, temporary-directory cleanup, and the
+destructive-rm flag parser). Re-running the audit over the same 700 shared
+directories moved 37 unsafe verdicts to review-needed: unsafe 61 → 24
+(44 → 16 distinct digests), review-needed 272 → 310, safe 374 → 376. No
+safe → unsafe change. See "Rule precision follow-up" at the end of this page.
+
 ## Starting point
 
 - **61 directory records** are marked `unsafe`, `review-needed` 272, `safe` 374.
@@ -87,3 +94,36 @@ get the new fields. These fields do not change any verdict.
   cannot run `curl` while `--network none` is set.
 - After rule fixes, rerun and compare against this baseline; keep the 44 unique
   digest count as the unit, not the 61 directory records.
+
+## Rule precision follow-up (2026-12-22)
+
+Changed `security_review_skills.py`:
+
+- `destructive-rm` now matches recursive+force flags on the `rm` command
+  itself; the old pattern could match an unrelated later `-r`/`-f` token on the
+  line (for example `rm -f out.docx && zip -Xr out`). It also recognises
+  `--recursive --force` and separate `-r -f` flags.
+- `credential-upload` in Markdown (prose or fenced code) is review-needed, not
+  unsafe; executable code can still be unsafe.
+- `remote-exec` in a Markdown code block is review-needed; executable scripts
+  remain unsafe.
+- `prompt-injection`/`secret-path` lines phrased as guidance/checklist prose
+  (flag, finding, review, e.g., permissions, ...) are review-needed.
+- `destructive-rm` of a temp dir or a `$TMP`/`$TEMP`/`$DEPLOY` variable is
+  review-needed, not unsafe.
+- No rule was removed; none of the five can now produce `unsafe` from the
+  sampled documentation/guidance shapes. Dedicated executable true-positive
+  tests still demand `unsafe` for real credential upload, private-key path
+  access, eval, and home-dir deletion.
+
+Re-run (v7 JSON):
+**unsafe 24, review-needed 310, safe 376** over 710 current directories
+(16 unique unsafe digests). On the 700 directories shared with v5:
+37 unsafe → review-needed, 24 unsafe → unsafe, 0 safe → unsafe. The
+inventory also changed by ten new/seven removed plugin-cache directories;
+these are unrelated version updates and were not part of the rule comparison.
+
+The result is a precision improvement, not a safety clearance: the 24 remaining
+unsafe verdicts still need source review, and lowering Markdown matches to
+review-needed can hide a real prompt-level attack as a review item. Re-check the
+remaining 24 before treating the number as improved coverage.

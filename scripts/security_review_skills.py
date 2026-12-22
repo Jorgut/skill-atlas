@@ -91,7 +91,7 @@ URL_RE = re.compile(r"https?://[^\s)>\"']+")
 RULES = [
     Rule("secret-path", "unsafe", r"(~|/Users/[^/\s]+)/(?:\.ssh|\.gnupg|\.aws|\.config/gcloud|Library/Keychains)\b", "references sensitive credential stores"),
     Rule("env-secret", "review-needed", r"\b(?:API[_-]?KEY|SECRET|PASSWORD|PRIVATE[_-]?KEY|ACCESS[_-]?TOKEN)\b|(?:\bTOKEN\b(?=\s*[=:]))", "references secrets or tokens"),
-    Rule("destructive-rm", "unsafe", r"\brm\s+-[^\n]*(?:r[^\n]*f|f[^\n]*r)\b", "uses recursive forced deletion", True),
+    Rule("destructive-rm", "unsafe", r"\brm\s+(?:-[A-Za-z]*(?:r[A-Za-z]*f|f[A-Za-z]*r)[A-Za-z]*|-[A-Za-z]*r[A-Za-z]*\s+-[A-Za-z]*f[A-Za-z]*|-[A-Za-z]*f[A-Za-z]*\s+-[A-Za-z]*r[A-Za-z]*|--recursive\s+(?:--force|-f)|--force\s+(?:--recursive|-r))\b", "uses recursive forced deletion", True),
     Rule("sudo", "review-needed", r"\bsudo\b", "requests elevated privileges", True),
     Rule("curl-pipe-shell", "unsafe", r"\b(?:curl|wget)\b[^\n|;]*(?:\||;)\s*(?:sh|bash|zsh|python|python3|node)\b", "pipes remote content into an interpreter", True),
     Rule("remote-exec", "unsafe", r"\beval\s*\(|(?:^|[^.\w])exec\s*\(|\b(?:python|python3|node|ruby|perl)\s+-e\b", "uses dynamic execution", True),
@@ -194,6 +194,19 @@ def is_design_token_phrase(rule: Rule, line: str) -> bool:
     return rule.rule_id == "env-secret" and bool(re.search(r"\b(?:spacing|color|typography|radius|shadow)\s+token\b", line, re.IGNORECASE))  # security-review: allow documented rule exception
 
 
+GUIDANCE_RE = re.compile(
+    r"\b(?:flag|flagged|finding|findings|report|detect|detects|detected|treat|review|example|examples|e\.g\.|permission|permissions|checklist|avoid|must not|never|without|with no|does not|security guidance)\b",
+    re.IGNORECASE)
+TEMP_RM_RE = re.compile(
+    r"\brm\b[^\n]*(?:/tmp/|\$(?:\{)?[A-Za-z_]*(?:TMP|TEMP|DEPLOY)[A-Za-z_]*(?:\})?)",
+    re.IGNORECASE)
+
+
+def _looks_like_guidance(line: str) -> bool:
+    """A line that talks about a threat in guidance/review language."""
+    return bool(GUIDANCE_RE.search(line))
+
+
 def downgrade_for_context(rule: Rule, context: str, line: str) -> tuple[str, str] | None:
     if rule.executable_only and not is_executable_context(context):
         return None
@@ -201,6 +214,19 @@ def downgrade_for_context(rule: Rule, context: str, line: str) -> tuple[str, str
         return None
     if is_design_token_phrase(rule, line):
         return None
+    # The five high-noise unsafe rules below match natural-language guidance and
+    # API documentation. A Markdown occurrence still needs a look, but is not
+    # enough for the strongest `unsafe` verdict unless it is executable code.
+    if rule.rule_id == "credential-upload" and context in {"markdown", "markdown-code"}:
+        return ("review-needed", "medium")
+    if rule.rule_id == "prompt-injection" and context in {"markdown", "markdown-code"} and _looks_like_guidance(line):
+        return ("review-needed", "medium")
+    if rule.rule_id == "secret-path" and context in {"markdown", "markdown-code"} and _looks_like_guidance(line):
+        return ("review-needed", "medium")
+    if rule.rule_id == "remote-exec" and context == "markdown-code":
+        return ("review-needed", "medium")
+    if rule.rule_id == "destructive-rm" and TEMP_RM_RE.search(line):
+        return ("review-needed", "medium")
     if context == "markdown" and rule.severity == "unsafe":
         if re.search(r"\b(?:looks for|detects|rule|review|example|examples|static|language that asks|asks agents)\b", line, re.IGNORECASE):
             return ("review-needed", "low")
