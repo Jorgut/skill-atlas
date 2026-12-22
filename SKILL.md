@@ -61,6 +61,9 @@ default workflow:
 This is a default workflow and warning, not a host-level enforcement gate:
 Skill Atlas cannot block another installer, and the host may not load this skill
 at all. Do not claim that these steps guarantee safety or were enforced by a host.
+An optional host hook guard POC can deny some literal writes into skill roots
+when a compatible host hook is installed (see `docs/host-hook-guard.md`); it is
+not installed by default, is not a sandbox, and is not a complete boundary.
 
 ## First Run
 
