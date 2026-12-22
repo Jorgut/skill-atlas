@@ -1,7 +1,7 @@
 # Iteration log
 
 Last updated: 2026-12-07
-Current release: **0.36.0-beta**
+Current release: **0.37.0-beta**
 Source checkout: `/Users/aj/Jorgut-skills/skill-atlas`
 Deployment copy: `~/.cc-switch/skills/skill-atlas`
 
@@ -56,6 +56,7 @@ open.
 | 0.34.0 | #113 | Base64 decode alone is review-needed; unsafe only with the same-file decode + exec chain (imagegen false-positive review) | Still catches the campaign chain; single base64 is a review prompt |
 | 0.35.0 | #115 | Origin classification (codex-system / vendor-import / plugin-cache / loadable / other) and refreshed 0.34 self-check | Directory-class hint, not proof of who installed |
 | 0.36.0 | #117 | Split screen/clipboard access out of credential-store-target (screenshot skill review) | screen-or-clipboard-access is review-needed, not a credential store |
+| 0.37.0 | #119 | Pre-install workflow at the top of SKILL.md and `security audit --changes` snapshot deltas | Pure-skill reminder, not host enforcement; --changes needs a saved baseline |
 
 
 ## Version note (2026-12-07)
