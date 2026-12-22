@@ -9,6 +9,7 @@ model: it cannot prove what a program does when executed.
 
 from __future__ import annotations
 
+import json
 import re
 from collections import Counter
 from pathlib import Path
@@ -124,3 +125,97 @@ def extract(root: str | Path, findings=None) -> dict:
             "A finding is a review prompt, not proof of malicious behavior",
         ],
     }
+
+
+DECLARATION_FILE = "permissions.json"
+DECLARATION_KEYS = ("network", "read", "write", "exec", "install")
+
+
+def read_declaration(root: str | Path) -> dict | None:
+    """Read the optional permissions.json a skill author declares."""
+    path = Path(root) / DECLARATION_FILE
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"permissions.json is unreadable: {path}") from exc
+    if not isinstance(data, dict):
+        raise ValueError("permissions.json must be an object")
+    if data.get("schema_version") not in (None, 1):
+        raise ValueError("permissions.json schema_version must be 1")
+    result = {}
+    for key in DECLARATION_KEYS:
+        values = data.get(key) or []
+        if not isinstance(values, list) or any(not isinstance(item, str) for item in values):
+            raise ValueError(f"permissions.json '{key}' must be a list of strings")
+        result[key] = sorted({item.strip() for item in values if item.strip()})
+    return result
+
+
+def _host_covered(host: str, declared: set[str]) -> bool:
+    for pattern in declared:
+        if host == pattern:
+            return True
+        if pattern.startswith("*.") and host.endswith(pattern[1:]):
+            return True
+    return False
+
+
+def compare_with_declaration(permissions: dict, declared: dict | None) -> dict:
+    """Compare the static sheet with an optional author declaration."""
+    if declared is None:
+        return {"status": "no-declaration", "declared": None, "mismatches": {},
+                "notes": ["No permissions.json; nothing to compare. This is not a red flag by itself"]}
+    actual = {
+        "network": set(permissions.get("hosts") or []),
+        "read": set(permissions.get("read_paths") or []),
+        "write": set(permissions.get("write_paths") or []),
+        "exec": set(permissions.get("commands") or []),
+        "install": set(permissions.get("install_commands") or []),
+    }
+    mismatches: dict[str, list[str]] = {}
+    for key in DECLARATION_KEYS:
+        declared_values = set(declared.get(key) or [])
+        if key == "network":
+            undeclared = sorted(h for h in actual[key] if not _host_covered(h, declared_values))
+            unused = sorted(d for d in declared_values
+                            if not any(_host_covered(h, {d}) for h in actual[key]))
+        else:
+            undeclared = sorted(actual[key] - declared_values)
+            unused = sorted(declared_values - actual[key])
+        mismatches["undeclared_" + key] = undeclared
+        mismatches["unused_" + key] = unused
+    return {
+        "status": "compared",
+        "declared": declared,
+        "mismatches": mismatches,
+        "notes": ["Static heuristic comparison; an undeclared item is a review prompt, not proof",
+                  "Declared permissions are not enforced by Skill Atlas or by the host"],
+    }
+
+
+def render_sheet(result: dict) -> str:
+    permissions = result.get("permissions") or {}
+    lines = ["# Permission sheet", "", f"- path: `{result.get('path')}`"]
+    for key, title in (("hosts", "network hosts"), ("read_paths", "read paths"),
+                       ("write_paths", "write paths"), ("commands", "commands"),
+                       ("install_commands", "install commands")):
+        values = permissions.get(key) or []
+        lines.append(f"- {title}: " + (", ".join(f"`{value}`" for value in values) or "(none)"))
+    declaration = result.get("declaration") or {}
+    if declaration.get("status") == "no-declaration":
+        lines.append("- declaration: none (permissions.json absent)")
+    elif declaration.get("status") == "invalid":
+        lines.append("- declaration: invalid (" + "; ".join(declaration.get("notes") or []) + ")")
+    else:
+        mismatches = declaration.get("mismatches") or {}
+        undeclared = {key: value for key, value in mismatches.items()
+                      if key.startswith("undeclared_") and value}
+        lines.append("- declaration: present")
+        if not undeclared:
+            lines.append("- declared vs actual: no undeclared items found (static heuristics)")
+        for key, values in undeclared.items():
+            lines.append(f"- {key}: " + ", ".join(f"`{value}`" for value in values))
+    lines.append("- note: static heuristics; declarations are not enforced by Skill Atlas or the host")
+    return "\n".join(lines)

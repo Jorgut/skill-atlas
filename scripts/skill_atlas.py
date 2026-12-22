@@ -25,6 +25,8 @@ import task_lease
 import trust_pins
 import security_diff
 import security_ioc
+import security_permissions
+import security_review_skills
 import security_selfcheck
 import quarantine
 import outcomes
@@ -1215,7 +1217,27 @@ def handle_security_ioc(args: argparse.Namespace) -> None:
         print(f"- note: {result['notes']}")
 
 
+def handle_security_permissions(args: argparse.Namespace) -> None:
+    try:
+        findings = security_review_skills.review_target(Path(args.path))
+        permissions = security_permissions.extract(args.path, findings)
+        declaration = security_permissions.compare_with_declaration(
+            permissions, security_permissions.read_declaration(args.path))
+    except (ValueError, OSError) as exc:
+        print(f"Skill Atlas security permissions refused: {exc}", file=sys.stderr)
+        raise SystemExit(2) from None
+    result = {"path": str(Path(args.path).resolve()), "permissions": permissions,
+              "declaration": declaration}
+    if args.format == "json":
+        json_print(result)
+    else:
+        print(security_permissions.render_sheet(result))
+
+
 def handle_security(args: argparse.Namespace) -> None:
+    if getattr(args, "action", None) == "permissions":
+        handle_security_permissions(args)
+        return
     if getattr(args, "action", None) == "ioc":
         handle_security_ioc(args)
         return
@@ -1262,6 +1284,11 @@ def add_security_commands(subparsers: argparse._SubParsersAction) -> None:
     diff.add_argument("--strict", action="store_true")
     diff.add_argument("--format", choices=("markdown", "json"), default="markdown")
     diff.set_defaults(handler=handle_security)
+    perm = actions.add_parser(
+        "permissions", help="Show the static permission sheet and permissions.json comparison.")
+    perm.add_argument("--path", required=True, help="Skill directory to inspect.")
+    perm.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    perm.set_defaults(handler=handle_security)
     ioc = actions.add_parser("ioc", help="Import and list a local IOC feed.")
     ioc_actions = ioc.add_subparsers(dest="ioc_action", required=True)
     imp = ioc_actions.add_parser("import", help="Merge indicators from a local JSON or CSV file.")
