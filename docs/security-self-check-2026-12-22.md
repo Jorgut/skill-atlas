@@ -157,12 +157,14 @@ After the first unsafe-verdict triage, five noisy rules were tightened:
 Markdown-only credential uploads and Markdown-code remote-exec are review-needed;
 quoted guidance for prompt-injection/secret-path is review-needed; temp-dir
 `rm -rf` cleanup is review-needed; and `destructive-rm` no longer matches an
-unrelated later `-r`/`-f` token on the line. Re-running over the current
-inventory (710 directories; ten new/seven removed plugin-cache dirs) gives
-**unsafe 24, review-needed 310, safe 376** and 16 unique unsafe digests.
-On the 700 directories shared with the previous run: 37 unsafe → review-needed,
-0 safe → unsafe. See [the triage report](security-triage-2026-12-22.md).
-This is a precision improvement, not a safety clearance.
+unrelated later `-r`/`-f` token on the line. After the 0.44 deployment the
+inventory has 709 directories and gives **unsafe 24, review-needed 310, safe
+375** (16 unique unsafe digests). On the 700 directories shared with the previous
+run: 37 unsafe → review-needed, unsafe 61 → 24, 0 safe → unsafe.
+See [the triage report](security-triage-2026-12-22.md). This is a precision
+improvement, not a safety clearance. The second-pass read of all 16 remaining
+distinct candidates found 12 likely FP/benign, 3 context-dependent and 1
+unresolved (`eval` in a diagnostics script); see the report.
 
 ## Limits
 
