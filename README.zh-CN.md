@@ -6,7 +6,7 @@
 
 [English](README.md) · **简体中文** · [Русский](README.ru.md)
 
-<p align="center"><img src="docs/assets/atlas-city.zh-CN.webp" width="100%" alt="Skill Atlas — 本地优先 Agent 环境图谱，配 3D 城市地图"></p>
+<p align="center"><img src="docs/assets/trust-ledger-hero-zh-CN.webp" width="100%" alt="Skill Atlas —— 你的技能，都有凭据。本地 Agent 环境图谱与技能信任账本。"></p>
 
 网站：[jorgut.github.io/skill-atlas](https://jorgut.github.io/skill-atlas/)
 

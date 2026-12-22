@@ -2,8 +2,8 @@
 
 Static, dependency-free, trilingual showcase site for Skill Atlas. GitHub Pages
 serves this directory directly (`.github/workflows/pages.yml`); there is no build
-step. The redesign uses one shared stylesheet, a dark city-atlas hero and a
-single local WebP asset.
+step. The Signal Desk redesign uses one shared stylesheet and a text/terminal
+hero: no stock photography and no remote assets.
 
 Pages:
 
@@ -13,10 +13,11 @@ Pages:
 | Simplified Chinese | `/zh-CN/` |
 | Russian | `/ru/` |
 
-The visual language matches the current README hero and profile: near-black
-city-map canvas, teal signal accents, monospace labels, large display type, and
-rounded evidence cards. No trackers, cookies, analytics, external fonts or
-third-party scripts are loaded.
+The visual language matches the current README hero: near-black canvas, brand
+blue and lime signal accents, monospace labels, display type, a security-audit
+transcript and numbered evidence cards. The README hero images are captured
+from the three localized hero sections. No trackers, cookies, analytics,
+external fonts or third-party scripts are loaded.
 
 ## Preview locally
 
