@@ -1,7 +1,7 @@
 # Iteration log
 
 Last updated: 2026-12-07
-Current release: **0.34.0-beta**
+Current release: **0.35.0-beta**
 Source checkout: `/Users/aj/Jorgut-skills/skill-atlas`
 Deployment copy: `~/.cc-switch/skills/skill-atlas`
 
@@ -54,6 +54,7 @@ open.
 | 0.32.0 | #108 | Declared `permissions.json` and static undeclared/unused comparison; permission-fence design note | Detection only; declarations are claims and are not enforced |
 | 0.33.0 | #110 | Anonymous reputation export/import, reputation annotations, hash stability; Skill Atlas's own permissions.json | Local, voluntary files; no upload, no ranking; imports are unverified claims |
 | 0.34.0 | #113 | Base64 decode alone is review-needed; unsafe only with the same-file decode + exec chain (imagegen false-positive review) | Still catches the campaign chain; single base64 is a review prompt |
+| 0.35.0 | #115 | Origin classification (codex-system / vendor-import / plugin-cache / loadable / other) and refreshed 0.34 self-check | Directory-class hint, not proof of who installed |
 
 
 ## Version note (2026-12-07)
