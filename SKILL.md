@@ -494,6 +494,22 @@ It lists every inventory record's source/root class, tree digest (including `nod
 
 `security permissions --path DIR` prints the permission sheet for one directory. If the skill has an optional `permissions.json` declaration (`schema_version`, `network`, `read`, `write`, `exec`, `install`), the sheet and `security audit` compare declared and statically observed capabilities: `undeclared_*` and `unused_*`. Declarations are author claims, not enforcement; the runtime fence is a design, not implemented. See [docs/permission-fence.md](docs/permission-fence.md).
 
+Anonymous reputation signals can be shared as a local file — no upload and no
+ranking:
+
+```bash
+python3 <skill-root>/scripts/skill_atlas.py security reputation export --output share.json
+python3 <skill-root>/scripts/skill_atlas.py security reputation import --file share.json
+python3 <skill-root>/scripts/skill_atlas.py security reputation status
+```
+
+The export has only per-digest source types, source age, first-seen date, hash
+stability and static verdict — no names, paths or hosts. `security audit` adds a
+`reputation` field and summary counts from imported signals. Read
+[docs/reputation-sharing.md](docs/reputation-sharing.md). A sandbox trial is a
+design note only ([docs/sandbox-trial.md](docs/sandbox-trial.md)); Skill Atlas does
+not execute skill code.
+
 Before applying an update, compare the installed directory with the candidate:
 
 ```bash

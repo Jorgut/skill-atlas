@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "network": [
+    "api.github.com",
+    "api.search.brave.com",
+    "registry.modelcontextprotocol.io",
+    "raw.githubusercontent.com"
+  ],
+  "read": [
+    "~/.codex/skills",
+    "~/.agents/skills",
+    "~/.claude/skills",
+    "~/.config/opencode/skills",
+    "~/.kimi-code/skills",
+    "~/.codex/plugins/cache",
+    "~/.codex/vendor_imports",
+    "~/.cursor",
+    "~/.gemini",
+    "~/.codebuddy",
+    "~/.cc-switch/skills",
+    "~/.local/share/skill-atlas"
+  ],
+  "write": [
+    "~/.local/share/skill-atlas"
+  ],
+  "exec": [
+    "git",
+    "python3"
+  ],
+  "install": []
+}
