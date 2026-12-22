@@ -10,14 +10,14 @@
 
 Website: [jorgut.github.io/skill-atlas](https://jorgut.github.io/skill-atlas/)
 
-**The local agent environment atlas** — what your agents see, what they load, where copies diverge.
+**The local agent environment atlas and skill trust ledger** — what your agents see, what they load, where copies diverge, and what you can trust before installing.
 
 [![skills.sh](https://img.shields.io/badge/skills.sh-Jorgut/skill--atlas-8A2BE2?style=flat-square)](https://skills.sh/Jorgut/skill-atlas)
 [![Install with npx](https://img.shields.io/badge/npx%20skills%20add-Jorgut%2Fskill--atlas-000?style=flat-square)](https://github.com/Jorgut/skill-atlas)
 ![License](https://img.shields.io/github/license/Jorgut/skill-atlas?style=flat-square)
 ![Agent Skill](https://img.shields.io/badge/Agent%20Skill-Skill%20Manager-111111?style=flat-square)
 
-Your machine has coding agents. Skill Atlas tells you which ones exist, where they load rules and skills from, whether your Skill Atlas copies disagree, where project copies have drifted, what agent work uses on disk, and which commits are still local — read-only by default, with an explicit `start` tour on first use.
+Your machine has coding agents. Skill Atlas tells you which ones exist, where they load rules and skills from, whether your Skill Atlas copies disagree, where project copies have drifted, what agent work uses on disk, and which commits are still local — read-only by default, with an explicit `start` tour on first use. Since 0.26 it also keeps a local trust ledger for skills: static structural review, quarantine before installation, digest pins, permission sheets, update diffs and source records — without running skill code or uploading data.
 
 It is a local-aware, cross-platform manager for agent skills. It inventories installed skills, detects duplicates and symlinks, plans updates and consolidation, discovers alternatives and competitors, recommends skill stacks for products and professional workflows, validates multi-skill orchestration, guides shared project context and handoff across agent tools, reports read-only local evidence about installed coding-agent tools and project copies, and can relay compact cross-agent handoff messages through local files.
 
@@ -37,6 +37,42 @@ Skill Atlas started from a concrete failure, not a feature list.
 - **Those copies' project docs had drifted.** `AGENTS.md`, `CLAUDE.md`, and state files disagreed between copies, so what an agent believed depended on which checkout it opened. The audit hashes the listed project documents and reports which copies differ, without printing their contents.
 - **Configured files are not loaded rules.** A rule file existing on disk does not prove that an agent read it. The scan's evidence ladder stops at `configured`; runtime loading is never claimed, and the collaboration guide keeps **configured**, **loaded**, and **handoff-verified** as separate claims.
 - **Handoffs were assumed, not receipted.** Optional local handoff messages now record an envelope, append-only receipts, and a person's approval when a message requires one. Nothing is sent over the network and no agent is started or notified.
+
+## Skill trust and security
+
+Skill Atlas also answers a second question: *can this skill be trusted, and has it changed since I reviewed it?* The trust layer is local and review-first. It never treats directory rankings, install counts or third-party "safe" labels as evidence, and it downloads no skill content.
+
+| Step | Command or artifact |
+|---|---|
+| Review a candidate | `python3 scripts/security_review_skills.py --path DIR --strict` — structural signals for install-time directives, decode-to-exec chains, credential stores, bundled loaders |
+| Inspect capabilities | `security permissions --path DIR` — network hosts, paths, commands; compares an optional `permissions.json` declaration |
+| Stage before it enters a skill root | `quarantine add` → `show` → `approve --confirm`; `unsafe` cannot leave, `review-needed` needs `--accept-review` |
+| Compare an update | `security diff --old DIR --new DIR` — file, finding and permission deltas |
+| Lock what was reviewed | `trust pin` / `trust verify` — tree digest (including `node_modules`), file map, approval and admission; `--commit` / `--tag` provenance plus offline Git signature status |
+| Known-bad indicators | `security ioc import --file FILE` — sha256, domain, filename, skill name, URL |
+| Share signals voluntarily | `security reputation export` / `import` — anonymous per-digest signals; no upload and no ranking |
+| See what is new | `security audit --changes` — new, changed and removed skill directories since the last local snapshot |
+
+`python3 scripts/skill_atlas.py security audit --format json` runs the inventory-wide self-check: verification and source flags, origin (`codex-system`, `vendor-import`, `plugin-cache`, `loadable`, `other`), tree digests, static findings, the permission sheet and declarations, IOC and reputation matches. `--record-sources` also saves the baseline snapshot.
+
+**Limits.** The trust layer is static: it runs no skill code, has no sandbox and does not block a host from loading another directory. A `safe` verdict is not proof of safety, `review-needed` means a person should look, and `unsafe` should not leave quarantine. Host-level enforcement would need a hook or sandbox that Skill Atlas does not provide. See [the security self-check](docs/security-self-check-2026-12-22.md), [trust pins](docs/trust-pins.md), [quarantine](docs/cli-reference.md#quarantine), [reputation sharing](docs/reputation-sharing.md) and [permission fence](docs/permission-fence.md).
+
+## What's new in 0.37.0-beta
+
+The 0.26–0.37 beta line adds a local skill trust layer to the environment atlas:
+
+- **0.26** — structural red-flag scanner (install-time directives, encoded/compressed exec chains, bundled loaders), `security audit` self-check, `trust pin` digests that include `node_modules`
+- **0.27** — source ledger (first seen, source flags, owners) and static permission sheet
+- **0.28** — `security diff` update gate
+- **0.29** — quarantine workflow: `add` → review → `approve --confirm`
+- **0.30** — local IOC feed import and matching
+- **0.31** — commit/tag provenance and offline Git signature status in `trust verify`
+- **0.32** — optional `permissions.json` declaration mismatch checks; permission-fence design note
+- **0.33** — anonymous reputation export/import and hash stability
+- **0.34–0.36** — false-positive fixes from the imagegen and screenshot quarantine reviews
+- **0.37** — pre-install workflow at the top of SKILL.md and `security audit --changes`
+
+Full 2026-12-22 self-check: [docs/security-self-check-2026-12-22.md](docs/security-self-check-2026-12-22.md). Step-by-step history: [docs/ITERATION_LOG.md](docs/ITERATION_LOG.md).
 
 ## 30-second demo
 

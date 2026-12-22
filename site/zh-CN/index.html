@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Skill Atlas — 看清你的 Agent 实际加载了什么</title>
-  <meta name="description" content="本地优先的 Agent 环境图谱：工具、Skill、副本、项目根目录、任务租约与可移植交接。默认只读。">
+  <meta name="description" content="本地优先的 Agent 环境图谱与技能信任账本：工具、Skill、副本、静态安全审查、隔离区、digest 锁定与可移植交接。默认只读。">
   <link rel="alternate" hreflang="en" href="https://jorgut.github.io/skill-atlas/">
   <link rel="alternate" hreflang="zh-CN" href="https://jorgut.github.io/skill-atlas/zh-CN/">
   <link rel="alternate" hreflang="ru" href="https://jorgut.github.io/skill-atlas/ru/">
@@ -18,6 +18,7 @@
       <a class="brand" href="../"><img src="../assets/brand/primary-dark.svg" alt="" width="30" height="30">Skill Atlas</a>
       <nav aria-label="主导航">
         <a href="#new">更新</a>
+        <a href="#security">安全</a>
         <a href="#demo">演示</a>
         <a href="#how">原理</a>
         <a href="#limits">边界</a>
@@ -41,7 +42,7 @@
           <p class="eyebrow">Agent 环境图谱 · 0.37.0-beta</p>
           <h1 id="hero-title">看清你的 Agent 实际加载了什么。</h1>
           <p class="positioning">本地 Agent 环境图谱</p>
-          <p class="lede">Skill Atlas 报告本机有哪些编码 Agent、它们从哪里加载规则与 Skill、本地副本是否已经分叉、项目工作是否发生了漂移；还提供任务租约、可移植交接和基于用户声明额度的回退建议——不接管你的账号，也不修改你的文件。</p>
+          <p class="lede">Skill Atlas 报告本机有哪些编码 Agent、它们从哪里加载规则与 Skill、本地副本是否已经分叉、项目工作是否发生了漂移；还提供任务租约、可移植交接和基于用户声明额度的回退建议——不接管你的账号，也不修改你的文件。以及一份本地技能信任账本：静态审查、隔离区、权限单与 digest 锁定——不执行技能代码。</p>
           <div class="actions">
             <a class="button primary" href="#start">查看安全起点</a>
             <a class="button" href="https://github.com/Jorgut/skill-atlas">GitHub 源码</a>
@@ -60,6 +61,13 @@
         <h2 id="new-title">为多 Agent 并存的现实而做。</h2>
         <p class="section-note">环境早已不是单一工具。Skill Atlas 现在覆盖多工具之间的交接层，也覆盖只能手动参与的网页版 Agent。</p>
         <div class="grid three"><div class="card"><span class="num">01</span><h3>任意 Agent 可配置</h3><p>通过 <code>~/.config/skill-atlas/agents.json</code> 添加工具。路径、环境变量覆盖和证据等级都显式声明，不需要改代码。</p></div><div class="card"><span class="num">02</span><h3>额度感知路由</h3><p>维护付费/免费、能力、优先级和声明的额度状态。<code>agents route</code> 只给建议，不登录、不切号。</p></div><div class="card"><span class="num">03</span><h3>任务租约</h3><p><code>task lease</code> 记录谁在哪个分支/提交上拥有任务、到何时为止。它是协调信号，不是隐藏的文件锁。</p></div><div class="card"><span class="num">04</span><h3>可移植交接</h3><p><code>checkpoint --export HANDOFF.md</code> 给任何 Agent 或人一份紧凑、不含凭据的状态文件。</p></div><div class="card"><span class="num">05</span><h3>网页 Agent 交接包</h3><p><code>--web-export DIR</code> 生成可直接粘贴的提示、受控项目树和可选 diff，面向 Grok、Muse、Perplexity、豆包网页版。</p></div><div class="card"><span class="num">06</span><h3>无聊的可靠性</h3><p>本地扫描、版本不一致检测、同步摘要和可选提醒。证据止于文件边界，不声称运行时加载。</p></div></div>
+      </section>
+
+      <section id="security" aria-labelledby="security-title">
+        <p class="kicker">信任层</p>
+        <h2 id="security-title">安装之前：先审、先隔离、再确认。</h2>
+        <p class="section-note">目录排名和安装量不是信任证据。Skill Atlas 为技能保留一份本地信任账本——静态结构审查、权限单、隔离区、digest 锁定、更新 diff 和来源记录。它不执行技能代码，也不上传数据。</p>
+        <div class="grid three"><div class="card"><span class="num">01</span><h3>静态审查</h3><p><code>security audit</code> 读取包含 <code>node_modules</code> 在内的技能文本，查找安装期执行指令、解码→执行链、凭据存储等结构信号。</p></div><div class="card"><span class="num">02</span><h3>隔离区</h3><p><code>quarantine add</code> 把候选复制到本地暂存目录。只有 <code>approve --confirm</code> 才移入技能根目录；<code>unsafe</code> 不能离开，<code>review-needed</code> 需要 <code>--accept-review</code>。</p></div><div class="card"><span class="num">03</span><h3>Digest 锁定与 diff</h3><p><code>trust pin</code> 与 <code>security diff</code> 展示变更：文件、finding 与权限。当本地 Git 能检查时，报告 commit 溯源与离线 Git 签名状态。</p></div><div class="card"><span class="num">04</span><h3>权限单</h3><p>静态权限单列出联网主机、路径、命令和凭据规则；可与可选的 <code>permissions.json</code> 声明对比。</p></div><div class="card"><span class="num">05</span><h3>本地信号</h3><p>来源账本 flags、导入的 IOC 清单和匿名信誉文件都留在本地：不上传、不排名。</p></div><div class="card"><span class="num">06</span><h3>诚实的边界</h3><p>静态审查是门，不是证明。没有沙箱，Skill Atlas 也不能阻止宿主安装器——工作流只是提醒，直到宿主 hook 真正执行。</p></div></div>
       </section>
 
       <section id="demo" aria-labelledby="demo-title">
@@ -102,14 +110,14 @@ version mismatch:     false</code></pre></div><div class="demo-item"><h3>选择�
         <p class="kicker">边界</p>
         <h2 id="limits-title">它报告什么，拒绝什么。</h2>
         <p class="section-note">边界是产品的一部分，不是免责声明。只读是默认。</p>
-        <div class="limit-wrap"><table><thead><tr><th>它报告和规划</th><th>它拒绝</th></tr></thead><tbody><tr><td>哪些 Agent 工具留下本地证据，以及它们指向哪些规则/Skill 根</td><td class="refuse">默认把项目内容发到网络；公开搜索必须显式开启</td></tr><tr><td>Skill Atlas 副本在哪里、版本、别名和不一致标记</td><td class="refuse">相信版本标签，或声称 Agent 加载了某个副本</td></tr><tr><td>重复项目根目录，以及哪些项目文档已经分叉</td><td class="refuse">打印、保存或比较私有文档内容</td></tr><tr><td>任务归属、可移植交接状态和网页 Agent 交接包</td><td class="refuse">登录、切号、读取真实额度 API 或启动 Agent</td></tr><tr><td>基于用户声明的额度/能力配置给出建议路由</td><td class="refuse">编造账单数据、基准排名或保证可用性</td></tr><tr><td>扫描结果、交接文件和测试作为证据</td><td class="refuse">没有运行时验证却声称运行时已加载</td></tr></tbody></table></div>
+        <div class="limit-wrap"><table><thead><tr><th>它报告和规划</th><th>它拒绝</th></tr></thead><tbody><tr><td>哪些 Agent 工具留下本地证据，以及它们指向哪些规则/Skill 根</td><td class="refuse">默认把项目内容发到网络；公开搜索必须显式开启</td></tr><tr><td>Skill Atlas 副本在哪里、版本、别名和不一致标记</td><td class="refuse">相信版本标签，或声称 Agent 加载了某个副本</td></tr><tr><td>重复项目根目录，以及哪些项目文档已经分叉</td><td class="refuse">打印、保存或比较私有文档内容</td></tr><tr><td>任务归属、可移植交接状态和网页 Agent 交接包</td><td class="refuse">登录、切号、读取真实额度 API 或启动 Agent</td></tr><tr><td>基于用户声明的额度/能力配置给出建议路由</td><td class="refuse">编造账单数据、基准排名或保证可用性</td></tr><tr><td>扫描结果、交接文件和测试作为证据</td><td class="refuse">没有运行时验证却声称运行时已加载</td></tr><tr><td>静态审查、来源/权限账本、隔离区、digest 锁定与更新 diff</td><td class="refuse">执行候选技能、声称干净扫描即证明安全、或阻止别的安装器</td></tr></tbody></table></div>
       </section>
 
       <section id="start" aria-labelledby="start-title">
         <p class="kicker">从这里开始</p>
         <h2 id="start-title">一条安全的第一步。</h2>
         <p class="section-note">从引导开始。它不扫描、不改文件，只展示适合你环境的顺序。</p>
-        <div class="links"><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/GETTING_STARTED.zh-CN.md"><strong>新手指南</strong><span>安装与开始顺序</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/start.md"><strong>首次运行</strong><span>五条安全命令</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/agent-environments.md"><strong>本地环境扫描</strong><span>目录、证据等级、限制</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/agent-routing.md"><strong>Agent 路由</strong><span>付费/免费、额度、回退</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/task-leases.md"><strong>任务租约</strong><span>多人/多 Agent 归属</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/web-agent-handoff.md"><strong>网页 Agent 交接</strong><span>手动交接包</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/cli-reference.md"><strong>CLI 参考</strong><span>全部命令与参数</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/README.zh-CN.md"><strong>README</strong><span>功能、安装、工作流</span></a></div>
+        <div class="links"><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/GETTING_STARTED.zh-CN.md"><strong>新手指南</strong><span>安装与开始顺序</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/start.md"><strong>首次运行</strong><span>五条安全命令</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/agent-environments.md"><strong>本地环境扫描</strong><span>目录、证据等级、限制</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/agent-routing.md"><strong>Agent 路由</strong><span>付费/免费、额度、回退</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/task-leases.md"><strong>任务租约</strong><span>多人/多 Agent 归属</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/web-agent-handoff.md"><strong>网页 Agent 交接</strong><span>手动交接包</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/security-self-check-2026-12-22.md"><strong>安全自查</strong><span>审查、隔离区、权限、digest 锁定</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/cli-reference.md"><strong>CLI 参考</strong><span>全部命令与参数</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/README.zh-CN.md"><strong>README</strong><span>功能、安装、工作流</span></a></div>
       </section>
     </div>
   </main>
