@@ -1,6 +1,6 @@
 ---
 name: skill-atlas
-description: "Manage agent skills across platforms: inventory, duplicates, upstream evidence, safe updates, public alternatives, task/model/tool recommendations, and multi-skill orchestration. Use also to configure shared rules, per-project context, cross-agent handoff, read-only local agent environment scanning, optional local cross-agent messages, and author provenance for agent-written files. Read-only by default; apply changes only within explicit user authorization."
+description: "Manage agent skills across platforms: inventory, duplicates, upstream evidence, safe updates, public alternatives, task/model/tool recommendations, and multi-skill orchestration. Use also to configure shared rules, per-project context, cross-agent handoff, read-only local agent environment scanning, optional local cross-agent messages, and author provenance for agent-written files. Use before installing, reviewing, updating or trusting a third-party skill: security review, quarantine and permission checks. Read-only by default; apply changes only within explicit user authorization."
 ---
 
 # Skill Atlas
@@ -28,7 +28,39 @@ Choose the workflow from the request:
 - handing a compact review or action request to a local agent: read Agent Handoff Messages below
 - finding which agent wrote a handoff or agent-state file, or marking a file an agent is about to write: read Author provenance and run `provenance check`
 - just installed, asking how to begin, or needing orientation: run `start` and follow its suggested order; do not auto-run scans
-- a downloaded or proposed third-party skill: run strict security review
+- a downloaded, proposed or newly installed third-party skill: run the Before installing or trusting an external skill workflow below
+
+## Before installing or trusting an external skill
+
+Directory ranking, install counts and third-party "safe" labels are not evidence
+of trust. When the user wants to install, review, update or trust a skill from
+the internet (repository, archive, pasted files, or a directory link), use this
+default workflow:
+
+1. Run strict static review and read its verdict and findings:
+   `python3 scripts/security_review_skills.py --path <candidate> --strict --format markdown`
+2. Put the candidate in the local quarantine:
+   `python3 scripts/skill_atlas.py quarantine add --source <candidate> --name <name>`
+3. Inspect it: `quarantine show --name <name>`, the permission sheet
+   `security permissions --path <quarantine-path>`, source flags, and for an
+   update `security diff --old <installed> --new <candidate>`. Read findings in
+   context; a static match is a review prompt, not a verdict.
+4. To move it into a skill root after review:
+   `quarantine approve --name <name> --dest <skill-root> --by "<person>" --confirm`.
+   A `review-needed` verdict also needs `--accept-review`; an `unsafe` verdict
+   cannot leave quarantine. Never overwrite an existing skill.
+5. After install: `python3 scripts/skill_atlas.py trust pin --path <skill-root>/<name>`
+   (add --commit / --tag when known).
+6. After installing or updating anything, or when the user asks what is new:
+   `python3 scripts/skill_atlas.py security audit --changes`.
+   `security audit --record-sources` saves the baseline snapshot and source
+   registry; later `--changes` runs list new, changed and removed directories.
+7. `security audit` checks every directory in all inventory roots; it is not a
+   replacement for source review (license, author history, upstream).
+
+This is a default workflow and warning, not a host-level enforcement gate:
+Skill Atlas cannot block another installer, and the host may not load this skill
+at all. Do not claim that these steps guarantee safety or were enforced by a host.
 
 ## First Run
 

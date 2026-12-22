@@ -1287,7 +1287,15 @@ def handle_security(args: argparse.Namespace) -> None:
                                       registry=getattr(args, "registry", None),
                                       record_sources=getattr(args, "record_sources", False),
                                       ioc_state=getattr(args, "ioc_state", None),
-                                      reputation_state=getattr(args, "reputation_state", None))
+                                      reputation_state=getattr(args, "reputation_state", None),
+                                      snapshot_path=getattr(args, "snapshot", None),
+                                      save_snapshot=getattr(args, "save_snapshot", False))
+    if getattr(args, "changes", False):
+        if args.format == "json":
+            json_print(report["changes"])
+        else:
+            print(security_selfcheck.render_changes(report["changes"]))
+        return
     if args.format == "json":
         json_print(report)
     else:
@@ -1305,7 +1313,12 @@ def add_security_commands(subparsers: argparse._SubParsersAction) -> None:
     audit.add_argument("--strict", action="store_true")
     audit.add_argument("--registry", help="Source registry JSON path (default: ~/.local/share/skill-atlas/source-registry.json).")
     audit.add_argument("--record-sources", action="store_true",
-                       help="Record first-seen data in the local source registry.")
+                       help="Record first-seen data and the last-audit snapshot.")
+    audit.add_argument("--snapshot", help="Last-audit snapshot path (default: ~/.local/share/skill-atlas/last-audit.json).")
+    audit.add_argument("--save-snapshot", action="store_true",
+                       help="Save the last-audit snapshot after this scan.")
+    audit.add_argument("--changes", action="store_true",
+                       help="Show only new/changed/removed directories since the last snapshot.")
     audit.add_argument("--ioc-state", help="IOC feed state path (default: ~/.local/share/skill-atlas/ioc-feed.json).")
     audit.add_argument("--reputation-state", help="Reputation state path (default: ~/.local/share/skill-atlas/reputation.json).")
     audit.add_argument("--format", choices=("markdown", "json"), default="markdown")

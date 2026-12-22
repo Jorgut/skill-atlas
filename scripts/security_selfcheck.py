@@ -25,6 +25,86 @@ import security_sources
 import trust_pins
 
 
+DEFAULT_SNAPSHOT = Path.home() / ".local" / "share" / "skill-atlas" / "last-audit.json"
+SNAPSHOT_VERSION = 1
+
+
+def _load_snapshot(path: str | Path | None = None) -> tuple[dict | None, Path]:
+    target = Path(path).expanduser() if path else DEFAULT_SNAPSHOT
+    if not target.is_file():
+        return None, target
+    try:
+        data = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None, target
+    if not isinstance(data, dict) or data.get("schema_version") != SNAPSHOT_VERSION:
+        return None, target
+    if not isinstance(data.get("directories"), dict):
+        return None, target
+    return data, target
+
+
+def _write_snapshot(target: Path, entries: list[dict]) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    payload = {"schema_version": SNAPSHOT_VERSION,
+               "generated_at": datetime.now(timezone.utc).isoformat(),
+               "directories": {entry["directory"]: {
+                   "name": entry["name"], "digest": entry["digest"],
+                   "verdict": entry["verdict"]} for entry in entries}}
+    temporary = target.with_suffix(target.suffix + ".tmp")
+    temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(target)
+
+
+def _brief(entry: dict) -> dict:
+    return {"name": entry.get("name"), "directory": entry.get("directory"),
+            "digest": entry.get("digest"), "verdict": entry.get("verdict"),
+            "finding_count": entry.get("finding_count")}
+
+
+def _change_report(entries: list[dict], previous: dict | None, target: Path) -> dict:
+    if previous is None:
+        return {"status": "no-baseline", "snapshot": str(target),
+                "new": [], "changed": [], "removed": [],
+                "counts": {"new": 0, "changed": 0, "removed": 0},
+                "notes": "No previous snapshot; run security audit --record-sources to start a baseline"}
+    old = previous.get("directories") or {}
+    current = {entry["directory"]: entry for entry in entries}
+    new = [_brief(entry) for directory, entry in current.items() if directory not in old]
+    changed = []
+    for directory, entry in current.items():
+        before = old.get(directory)
+        if before and before.get("digest") != entry.get("digest"):
+            item = _brief(entry)
+            item["previous_digest"] = before.get("digest")
+            item["previous_verdict"] = before.get("verdict")
+            changed.append(item)
+    removed = [{"directory": directory, "name": (old.get(directory) or {}).get("name")}
+               for directory in old if directory not in current]
+    return {"status": "compared", "snapshot": str(target), "new": new, "changed": changed,
+            "removed": removed,
+            "counts": {"new": len(new), "changed": len(changed), "removed": len(removed)},
+            "notes": "Changes since the last saved audit snapshot; digests are directory digests"}
+
+
+def render_changes(changes: dict, limit: int = 50) -> str:
+    lines = ["# Skill security changes", f"- status: {changes.get('status')}",
+             f"- snapshot: `{changes.get('snapshot')}`"]
+    if changes.get("status") == "no-baseline":
+        lines.append(f"- note: {changes.get('notes')}")
+        return "\n".join(lines)
+    counts = changes.get("counts") or {}
+    lines.append(f"- new: {counts.get('new', 0)}, changed: {counts.get('changed', 0)}, "
+                 f"removed: {counts.get('removed', 0)}")
+    for label in ("new", "changed"):
+        for item in changes.get(label, [])[:limit]:
+            lines.append(f"- {label}: {item.get('name')} — `{item.get('directory')}` "
+                         f"[{item.get('verdict')}] {item.get('digest')}")
+    for item in changes.get("removed", [])[:limit]:
+        lines.append(f"- removed: {item.get('name')} — `{item.get('directory')}`")
+    return "\n".join(lines)
+
+
 def _source_kind(url: str) -> str:
     if not url:
         return "unknown"
@@ -74,7 +154,9 @@ def _group(records: list[audit_skills.SkillRecord]) -> dict[str, list[audit_skil
 def audit(roots: list[str] | None = None, strict: bool = False,
           registry: str | Path | None = None, record_sources: bool = False,
           ioc_state: str | Path | None = None,
-          reputation_state: str | Path | None = None) -> dict:
+          reputation_state: str | Path | None = None,
+          snapshot_path: str | Path | None = None,
+          save_snapshot: bool = False) -> dict:
     """Scan the inventory and return a JSON-serialisable report."""
     root_paths = [Path(value).expanduser() for value in roots] if roots else list(audit_skills.DEFAULT_ROOTS)
     records = audit_skills.build_records(root_paths, False)
@@ -157,6 +239,11 @@ def audit(roots: list[str] | None = None, strict: bool = False,
                (entry.get("permission_declaration", {}).get("mismatches") or {}).items()
                if key.startswith("undeclared_")))
     type_counts = Counter(kind for entry in entries for kind in entry["source"]["types"])
+    previous_snapshot, snapshot_target = _load_snapshot(snapshot_path)
+    changes = _change_report(entries, previous_snapshot, snapshot_target)
+    if record_sources or save_snapshot:
+        _write_snapshot(snapshot_target, entries)
+        changes["saved"] = True
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "format_version": 2,
@@ -180,6 +267,7 @@ def audit(roots: list[str] | None = None, strict: bool = False,
             "reputation": reputation_summary,
         },
         "skills": entries,
+        "changes": changes,
         "notes": [
             "Verdicts are static signals, not proof of safety or malice",
             "No skill was executed and no network request was made",

@@ -123,6 +123,19 @@ command is otherwise read-only and never executes a skill or uses the network.
 
 Each entry also has `origin` (`codex-system`, `vendor-import`, `plugin-cache`, `loadable`, `other`); the summary has `origin_counts`, `root_classes` and `maintenance_classes`. It is a directory-class hint, not proof of who installed a skill.
 
+Change detection uses a local snapshot (`~/.local/share/skill-atlas/last-audit.json`,
+override with `--snapshot PATH`):
+
+```bash
+python3 <skill-root>/scripts/skill_atlas.py security audit --record-sources   # also saves the baseline snapshot
+python3 <skill-root>/scripts/skill_atlas.py security audit --changes --format json
+```
+
+`--changes` prints only `new`, `changed`, `removed` directories since the last
+saved snapshot (`status: no-baseline` until one exists). `--save-snapshot` saves
+without the source registry update. It does not auto-run: the host has to load
+the skill for any of this to happen.
+
 The scanner includes `node_modules` in the pin digest and review traversal. For
 vendored files it reports only a same-file encoded/compressed + execution chain
 (`hidden-payload-chain`) and a single `bundled-dependencies` finding.
