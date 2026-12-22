@@ -103,6 +103,19 @@ Review default local user skill roots:
 python3 <skill-root>/scripts/security_review_skills.py --format markdown
 ```
 
+Run the read-only self-check over every local skill directory (source class,
+tree digest including `node_modules`, findings, name collisions):
+
+```bash
+python3 <skill-root>/scripts/skill_atlas.py security audit --format json
+python3 <skill-root>/scripts/skill_atlas.py security audit --format markdown
+python3 <skill-root>/scripts/skill_atlas.py security audit --root ~/skills --strict
+```
+
+The scanner includes `node_modules` in the pin digest and review traversal. For
+vendored files it reports only a same-file encoded/compressed + execution chain
+(`hidden-payload-chain`) and a single `bundled-dependencies` finding.
+
 ## Local project root audit
 
 The unified CLI includes a read-only `projects audit` command for duplicated

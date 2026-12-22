@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Read-only security self-check for locally installed skills.
+
+For every skill found by the inventory it reports the source record, a tree
+digest, and the static review verdict of the skill directory (including
+bundled node_modules). It never executes or modifies a skill, and it makes no
+network request.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from collections import Counter, defaultdict
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import urlparse
+
+import audit_skills
+import security_review_skills as review
+import trust_pins
+
+
+def _source_kind(url: str) -> str:
+    if not url:
+        return "unknown"
+    try:
+        host = (urlparse(url).hostname or "").lower()
+    except ValueError:
+        host = ""
+    if host in ("github.com", "raw.githubusercontent.com"):
+        return "github"
+    if host == "surge.sh" or host.endswith(".surge.sh"):
+        return "free-static"
+    return "url"
+
+
+def _group(records: list[audit_skills.SkillRecord]) -> dict[str, list[audit_skills.SkillRecord]]:
+    groups: dict[str, list[audit_skills.SkillRecord]] = defaultdict(list)
+    for record in records:
+        directory = Path(record.path).parent
+        try:
+            key = str(directory.resolve())
+        except OSError:
+            key = str(directory)
+        groups[key].append(record)
+    return groups
+
+
+def audit(roots: list[str] | None = None, strict: bool = False) -> dict:
+    """Scan the inventory and return a JSON-serialisable report."""
+    root_paths = [Path(value).expanduser() for value in roots] if roots else list(audit_skills.DEFAULT_ROOTS)
+    records = audit_skills.build_records(root_paths, False)
+    groups = _group(records)
+    entries: list[dict] = []
+    rule_counts: Counter[str] = Counter()
+    verdicts: Counter[str] = Counter()
+    for directory, instances in sorted(groups.items()):
+        path = Path(directory)
+        findings = review.review_target(path, strict=strict)
+        snapshot = trust_pins.tree_snapshot(path, trust_pins.DEFAULT_EXCLUDES)
+        counts = Counter(finding.rule_id for finding in findings)
+        rule_counts.update(counts)
+        verdict = review.verdict(findings)
+        verdicts[verdict] += 1
+        urls = sorted({record.upstream_url for record in instances if record.upstream_url})
+        entries.append({
+            "name": instances[0].name,
+            "directory": directory,
+            "records": [record.path for record in instances],
+            "root_classes": sorted({record.root_class for record in instances}),
+            "maintenance_classes": sorted({record.maintenance_class for record in instances}),
+            "upstream_urls": urls,
+            "source_kind": sorted({_source_kind(url) for url in urls}) or ["unknown"],
+            "digest": snapshot["digest"],
+            "file_count": snapshot["file_count"],
+            "verdict": verdict,
+            "finding_count": len(findings),
+            "rules": dict(counts.most_common()),
+            "findings": [finding.__dict__ for finding in findings[:50]],
+            "truncated_findings": max(0, len(findings) - 50),
+        })
+    by_name: dict[str, list[dict]] = defaultdict(list)
+    for entry in entries:
+        by_name[entry["name"]].append(entry)
+    collisions = [
+        {"name": name, "digests": sorted({item["digest"] for item in items}),
+         "directories": [item["directory"] for item in items]}
+        for name, items in sorted(by_name.items())
+        if len({item["digest"] for item in items}) > 1
+    ]
+    return {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "format_version": 1,
+        "roots": [str(path) for path in root_paths],
+        "records": len(records),
+        "unique_skill_directories": len(entries),
+        "summary": {
+            "verdicts": {key: verdicts.get(key, 0) for key in ("unsafe", "review-needed", "safe")},
+            "top_rules": [[key, value] for key, value in rule_counts.most_common(20)],
+            "name_collisions": collisions,
+        },
+        "skills": entries,
+        "notes": [
+            "Verdicts are static signals, not proof of safety or malice",
+            "No skill was executed and no network request was made",
+        ],
+    }
+
+
+def render_markdown(report: dict, limit: int = 15) -> str:
+    summary = report["summary"]
+    lines = ["# Skill security self-check", "",
+             f"- generated: {report['generated_at']}",
+             f"- inventory records: {report['records']} "
+             f"({report['unique_skill_directories']} unique directories)",
+             f"- verdicts: {summary['verdicts']}"]
+    if summary["top_rules"]:
+        top = ", ".join(f"{name} x{count}" for name, count in summary["top_rules"][:10])
+        lines.append(f"- top rules: {top}")
+    collisions = summary["name_collisions"]
+    lines.append(f"- name collisions (same name, different digest): {len(collisions)}")
+    for item in collisions[:5]:
+        lines.append(f"  - {item['name']}: {len(item['digests'])} digests")
+    for verdict in ("unsafe", "review-needed"):
+        flagged = [entry for entry in report["skills"] if entry["verdict"] == verdict]
+        if not flagged:
+            continue
+        lines.extend(["", f"## {verdict} ({len(flagged)})", ""])
+        for entry in flagged[:limit]:
+            rules = ", ".join(f"{name} x{count}" for name, count in list(entry["rules"].items())[:4])
+            lines.append(f"- {entry['name']} — `{entry['directory']}`")
+            lines.append(f"  - {entry['verdict']} ({entry['finding_count']} findings): {rules}")
+        extra = len(flagged) - limit
+        if extra > 0:
+            lines.append(f"- ... {extra} more")
+    lines.extend(["", f"- note: {report['notes'][0]}"])
+    return "\n".join(lines)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", action="append", default=[])
+    parser.add_argument("--strict", action="store_true")
+    parser.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    args = parser.parse_args()
+    report = audit(args.root or None, strict=args.strict)
+    if args.format == "json":
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    else:
+        print(render_markdown(report))
+
+
+if __name__ == "__main__":
+    main()
