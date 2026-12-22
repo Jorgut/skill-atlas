@@ -121,6 +121,8 @@ rankings are never used. `--record-sources` writes first-seen data to
 `~/.local/share/skill-atlas/source-registry.json` (or `--registry PATH`); the
 command is otherwise read-only and never executes a skill or uses the network.
 
+Each entry also has `origin` (`codex-system`, `vendor-import`, `plugin-cache`, `loadable`, `other`); the summary has `origin_counts`, `root_classes` and `maintenance_classes`. It is a directory-class hint, not proof of who installed a skill.
+
 The scanner includes `node_modules` in the pin digest and review traversal. For
 vendored files it reports only a same-file encoded/compressed + execution chain
 (`hidden-payload-chain`) and a single `bundled-dependencies` finding.
