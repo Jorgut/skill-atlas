@@ -27,6 +27,7 @@ import security_diff
 import security_ioc
 import security_permissions
 import security_plain
+import security_references
 import security_reputation
 import security_review_skills
 import security_selfcheck
@@ -1290,9 +1291,35 @@ def handle_security_sandbox(args: argparse.Namespace) -> None:
         print(sandbox_trial.render_result(result))
 
 
+def handle_security_references(args: argparse.Namespace) -> None:
+    try:
+        if args.references_action == "pin":
+            result = security_references.pin(
+                args.path, args.url, state_dir=args.state_dir,
+                timeout=args.timeout_seconds, allow_private=args.allow_private)
+        elif args.references_action == "verify":
+            result = security_references.verify(
+                args.path, state_dir=args.state_dir, timeout=args.timeout_seconds,
+                allow_private=args.allow_private)
+        else:
+            result = security_references.list_references(
+                getattr(args, "path", None), state_dir=args.state_dir)
+    except (security_references.RemoteReferenceError, security_references.FetchError,
+            OSError) as exc:
+        print(f"Skill Atlas security references refused: {exc}", file=sys.stderr)
+        raise SystemExit(2) from None
+    if args.format == "json":
+        json_print(result)
+    else:
+        print(security_references.render_markdown(result))
+
+
 def handle_security(args: argparse.Namespace) -> None:
     if getattr(args, "action", None) == "sandbox":
         handle_security_sandbox(args)
+        return
+    if getattr(args, "action", None) == "references":
+        handle_security_references(args)
         return
     if getattr(args, "action", None) == "reputation":
         handle_security_reputation(args)
@@ -1385,6 +1412,31 @@ def add_security_commands(subparsers: argparse._SubParsersAction) -> None:
     perm.add_argument("--path", required=True, help="Skill directory to inspect.")
     perm.add_argument("--format", choices=("markdown", "json"), default="markdown")
     perm.set_defaults(handler=handle_security)
+    refs = actions.add_parser(
+        "references", help="Pin and verify content hashes of remote reference URLs (network opt-in).")
+    ref_actions = refs.add_subparsers(dest="references_action", required=True)
+    ref_pin = ref_actions.add_parser("pin", help="Fetch named HTTPS URLs and record their content hashes.")
+    ref_pin.add_argument("--path", required=True, help="Skill directory that uses these references.")
+    ref_pin.add_argument("--url", action="append", required=True, help="Public HTTPS reference URL; may be repeated.")
+    ref_pin.add_argument("--state-dir", help="State directory (default ~/.local/share/skill-atlas).")
+    ref_pin.add_argument("--timeout-seconds", type=float, default=security_references.DEFAULT_TIMEOUT_SECONDS)
+    ref_pin.add_argument("--allow-private", action="store_true",
+                         help="Allow private/loopback DNS answers (for example a local fake-IP proxy); only for URLs you trust.")
+    ref_pin.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    ref_pin.set_defaults(handler=handle_security)
+    ref_verify = ref_actions.add_parser("verify", help="Re-fetch pinned references for a skill and compare hashes.")
+    ref_verify.add_argument("--path", required=True, help="Skill directory whose references to verify.")
+    ref_verify.add_argument("--state-dir", help="State directory (default ~/.local/share/skill-atlas).")
+    ref_verify.add_argument("--timeout-seconds", type=float, default=security_references.DEFAULT_TIMEOUT_SECONDS)
+    ref_verify.add_argument("--allow-private", action="store_true",
+                            help="Allow private/loopback DNS answers; pass it again when the pin was made with it.")
+    ref_verify.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    ref_verify.set_defaults(handler=handle_security)
+    ref_list = ref_actions.add_parser("list", help="List stored remote reference pins without network access.")
+    ref_list.add_argument("--path", help="Only references associated with this skill directory.")
+    ref_list.add_argument("--state-dir", help="State directory (default ~/.local/share/skill-atlas).")
+    ref_list.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    ref_list.set_defaults(handler=handle_security)
     rep = actions.add_parser("reputation", help="Export/import anonymous local reputation signals.")
     rep_actions = rep.add_subparsers(dest="reputation_action", required=True)
     rep_export = rep_actions.add_parser("export", help="Write an anonymous reputation export.")
