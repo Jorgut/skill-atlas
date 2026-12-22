@@ -613,7 +613,7 @@ python3 -m unittest discover -s tests -v
 
 ## 状态
 
-Skill Atlas 当前为 `0.27.0-beta`。在稳定版发布前，接口和平台适配器可能发生变化。
+Skill Atlas 当前为 `0.28.0-beta`。在稳定版发布前，接口和平台适配器可能发生变化。
 
 ## 版权与许可证
 
