@@ -23,6 +23,7 @@ import sync_helper
 import start_guide
 import task_lease
 import trust_pins
+import security_diff
 import security_selfcheck
 import outcomes
 import handoff_context
@@ -1187,6 +1188,17 @@ def add_trust_commands(subparsers: argparse._SubParsersAction) -> None:
 
 
 def handle_security(args: argparse.Namespace) -> None:
+    if getattr(args, "action", None) == "diff":
+        try:
+            result = security_diff.compare(args.old, args.new, strict=args.strict)
+        except (ValueError, trust_pins.TrustError) as exc:
+            print(f"Skill Atlas security diff refused: {exc}", file=sys.stderr)
+            raise SystemExit(2) from None
+        if args.format == "json":
+            json_print(result)
+        else:
+            print(security_diff.render_markdown(result))
+        return
     report = security_selfcheck.audit(args.root or None, strict=args.strict,
                                       registry=getattr(args, "registry", None),
                                       record_sources=getattr(args, "record_sources", False))
@@ -1210,6 +1222,13 @@ def add_security_commands(subparsers: argparse._SubParsersAction) -> None:
                        help="Record first-seen data in the local source registry.")
     audit.add_argument("--format", choices=("markdown", "json"), default="markdown")
     audit.set_defaults(handler=handle_security)
+    diff = actions.add_parser(
+        "diff", help="Compare two local skill versions before applying an update.")
+    diff.add_argument("--old", required=True, help="Directory of the currently installed version.")
+    diff.add_argument("--new", required=True, help="Directory of the candidate version.")
+    diff.add_argument("--strict", action="store_true")
+    diff.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    diff.set_defaults(handler=handle_security)
 
 def handle_sync_summary(args: argparse.Namespace) -> None:
     try:
