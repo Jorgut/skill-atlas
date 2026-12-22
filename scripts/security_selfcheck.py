@@ -39,6 +39,26 @@ def _source_kind(url: str) -> str:
     return "url"
 
 
+_LOADABLE_CLASSES = {"agents-loadable", "claude-loadable", "codex-loadable",
+                     "opencode-loadable", "kimi-loadable", "cc-switch", "cursor",
+                     "gemini", "codebuddy"}
+
+
+def _origin(directory: str, root_classes: list[str]) -> str:
+    """A directory-shape hint: system bundled, vendor import, plugin cache, loadable, other."""
+    normalized = str(directory).replace("\\", "/") + "/"
+    classes = set(root_classes or [])
+    if "/.codex/skills/.system/" in normalized:
+        return "codex-system"
+    if "codex-vendor-import" in classes:
+        return "vendor-import"
+    if "codex-plugin-cache" in classes:
+        return "plugin-cache"
+    if classes & _LOADABLE_CLASSES:
+        return "loadable"
+    return "other"
+
+
 def _group(records: list[audit_skills.SkillRecord]) -> dict[str, list[audit_skills.SkillRecord]]:
     groups: dict[str, list[audit_skills.SkillRecord]] = defaultdict(list)
     for record in records:
@@ -88,7 +108,9 @@ def audit(roots: list[str] | None = None, strict: bool = False,
                                          set(permissions["hosts"]), ioc_index)
         if ioc_matches:
             ioc_hits.append(instances[0].name)
+        root_classes = sorted({record.root_class for record in instances})
         entries.append({
+            "origin": _origin(directory, root_classes),
             "permissions": permissions,
             "permission_declaration": declaration,
             "ioc": {"status": "hit" if ioc_matches else "clean",
@@ -96,7 +118,7 @@ def audit(roots: list[str] | None = None, strict: bool = False,
             "name": instances[0].name,
             "directory": directory,
             "records": [record.path for record in instances],
-            "root_classes": sorted({record.root_class for record in instances}),
+            "root_classes": root_classes,
             "maintenance_classes": sorted({record.maintenance_class for record in instances}),
             "upstream_urls": urls,
             "source_kind": sorted({_source_kind(url) for url in urls}) or ["unknown"],
@@ -123,6 +145,9 @@ def audit(roots: list[str] | None = None, strict: bool = False,
         registry_data = security_sources.load(registry)
     source_summary = security_sources.annotate(entries, registry_data, collisions)
     reputation_summary = security_reputation.annotate(entries, reputation_state)
+    origin_counts = Counter(entry["origin"] for entry in entries)
+    root_class_counts = Counter(cls for entry in entries for cls in entry["root_classes"])
+    maintenance_counts = Counter(cls for entry in entries for cls in entry["maintenance_classes"])
     flag_counts = Counter(flag for entry in entries for flag in entry["source"]["flags"])
     declaration_counts = Counter(entry.get("permission_declaration", {}).get("status", "missing")
                                  for entry in entries)
@@ -143,6 +168,9 @@ def audit(roots: list[str] | None = None, strict: bool = False,
             "top_rules": [[key, value] for key, value in rule_counts.most_common(20)],
             "name_collisions": collisions,
             "source_flags": dict(flag_counts.most_common()),
+            "origin_counts": dict(origin_counts.most_common()),
+            "root_classes": dict(root_class_counts.most_common()),
+            "maintenance_classes": dict(maintenance_counts.most_common()),
             "source_types": dict(type_counts.most_common()),
             "source_registry": source_summary,
             "permission_declarations": {"status_counts": dict(declaration_counts),
@@ -156,6 +184,7 @@ def audit(roots: list[str] | None = None, strict: bool = False,
             "Verdicts are static signals, not proof of safety or malice",
             "No skill was executed and no network request was made",
             "Source reputation and permissions are local heuristics; install counts and rankings are not used",
+            "origin is a directory-class hint (codex-system, vendor-import, plugin-cache, loadable, other); it does not prove who installed a skill",
         ],
     }
 
@@ -167,6 +196,9 @@ def render_markdown(report: dict, limit: int = 15) -> str:
              f"- inventory records: {report['records']} "
              f"({report['unique_skill_directories']} unique directories)",
              f"- verdicts: {summary['verdicts']}"]
+    origins = summary.get("origin_counts") or {}
+    if origins:
+        lines.append("- origins: " + ", ".join(f"{key} {value}" for key, value in origins.items()))
     ioc_summary = summary.get("ioc") or {}
     if ioc_summary.get("indicator_count"):
         lines.append(f"- IOC feed: {ioc_summary['indicator_count']} indicators, "

@@ -132,6 +132,21 @@ class SecuritySelfcheckTests(unittest.TestCase):
         self.assertEqual(report["summary"]["name_collisions"], [])
         self.assertTrue(security_selfcheck.render_markdown(report).startswith("# Skill security self-check"))
 
+    def test_origin_buckets(self):
+        origin = security_selfcheck._origin
+        self.assertEqual(origin("/x/.codex/skills/.system/imagegen", ["codex-loadable"]), "codex-system")
+        self.assertEqual(origin("/x/.codex/vendor_imports/skills/skills/.curated/x",
+                                ["codex-vendor-import"]), "vendor-import")
+        self.assertEqual(origin("/x/.codex/plugins/cache/openai/x", ["codex-plugin-cache"]), "plugin-cache")
+        self.assertEqual(origin("/x/.agents/skills/x", ["agents-loadable"]), "loadable")
+        self.assertEqual(origin("/tmp/x", ["other"]), "other")
+
+    def test_audit_has_origin_summary(self):
+        self.make_skill("clean")
+        report = security_selfcheck.audit([str(self.root)])
+        self.assertIn("origin_counts", report["summary"])
+        self.assertEqual(report["skills"][0]["origin"], "other")
+
     def test_audit_detects_same_name_different_digest(self):
         self.make_skill("dup", "# one\n")
         directory = self.root / "another" / "dup"

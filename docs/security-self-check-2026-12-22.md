@@ -99,28 +99,42 @@ The large existing buckets (`unknown-network` 5449, `env-secret` 1609,
 not a verdict on people's installed skills. The full JSON report contains local
 paths and excerpts and was kept local; only aggregate numbers are committed.
 
-## Latest run with 0.33.0 (2026-12-22)
+## Origin: a directory-class hint, not "installed"
 
-The same 875 inventory records → 707 unique directories: **unsafe 68**,
-**review-needed 265**, **safe 374**, 38 name-collision groups and one bundled
-dependency directory. No campaign chain hits. The top rule buckets are unchanged
-in shape: `unknown-network` 5461, `env-secret` 1614, `auto-install` 327,
+`origin` labels a directory as `codex-system` (`.codex/skills/.system`),
+`vendor-import` (the `openai/skills` git clone under `.codex/vendor_imports`),
+`plugin-cache`, `loadable` (an agent skill root or a cc-switch copy) or `other`.
+The summary has `origin_counts`, `root_classes` and `maintenance_classes`.
+
+In the latest run's 707 directories: **loadable 439, plugin-cache 222,
+vendor-import 39, codex-system 7**. These overlap in meaning — a "loadable"
+directory is not proof a person installed it, and the same skill name can have
+copies in several roots. Do not report the total as "user-installed skills".
+
+## Latest run with 0.34.0 (2026-12-22)
+
+The same 875 inventory records → 707 unique directories (origin split above):
+**unsafe 61**, **review-needed 272**, **safe 374**, 38 name-collision groups
+and one bundled dependency directory. No campaign chain hits. After the
+`base64-exec` severity change, 7 directories moved from unsafe to review-needed
+(including imagegen, folio, packy-image, ppt-agent-skill and visualize).
+Top rules: `unknown-network` 5461, `env-secret` 1615, `auto-install` 327,
 `agent-config` 151, `credential-upload` 75, `destructive-rm` 68, `sudo` 39,
-`encoded-blob` 35, `silent-error-swallow` 32, `remote-exec` 31.
+`encoded-blob` 36, `silent-error-swallow` 32, `remote-exec` 31,
+`remote-resource` 29, `credential-store-target` 28.
 
-Newer features, run with `security audit --record-sources`:
+Other fields from `security audit --record-sources`:
 
 - source types: `unknown` 674, `github` 33; flags `unknown-source` 674,
   `name-collision` 113 entries (38 name groups), `first-seen-recently` 707
   (the baseline was recorded during the day).
-- `hash_stability`: **642 stable, 65 changed**. All 65 changed entries are in
-  the 38 same-name / different-digest groups: `first_digest` is recorded per
-  name, so another copy of the same name with a different digest shows as
-  changed. This is not a tamper signal by itself.
+- `hash_stability`: **641 stable, 66 changed**. 65 are the same-name /
+  different-digest copies (first_digest is recorded per name); the other is
+  Skill Atlas itself, whose deployed copy changed when 0.34.0 was rolled out.
+  Neither is a tamper signal by itself.
 - permission declarations: 706 `no-declaration`, 1 `compared` (Skill Atlas's
   own `permissions.json`), 1 entry with undeclared static items. On Skill Atlas
-  itself the comparison has heavy doc/test noise (18 undeclared network hosts
-  and more); treat it as a review prompt.
+  itself the comparison has heavy doc/test noise; treat it as a review prompt.
 - IOC feed: 0 indicators imported, 0 hit entries. Reputation: 0 imported
   records, 0 matched entries. Neither is a safety signal until a feed or a share
   file is imported.
