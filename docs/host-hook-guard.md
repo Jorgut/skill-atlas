@@ -34,8 +34,10 @@ write into a known agent skill root, and can return the host's deny decision.
   SHA-256 hash). Logging failures never block a tool call.
 
 This guard is deliberately narrow. It has not been installed into the user's
-live Codex or Claude settings and has only been tested with synthetic host
-payloads. A real-host end-to-end test is the next step.
+live Codex or Claude settings. A real Codex CLI 0.164.0 `PreToolUse` test blocked
+a temporary skill-root copy (see [the E2E evidence](host-hook-guard-e2e-2026-12-22.md));
+the Claude Code 2.1.268 attempt stopped at an expired OAuth session, so the
+Claude path is still pending.
 
 ## Modes
 
@@ -132,8 +134,8 @@ plugins or managed policy settings. Start with `warn`, inspect
 
 ## Possible next steps after the POC
 
-1. A temporary-profile end-to-end test: create a skill in a non-critical
-   directory, confirm Codex and Claude call the guard and show the deny reason.
+1. Claude Code end-to-end check after sign-in; Codex passed on 2026-12-22 (see
+   [the E2E evidence](host-hook-guard-e2e-2026-12-22.md)).
 2. Log review: measure false positives (`warn` mode) on 20 normal skill writes.
 3. If the signal is clean, add a thin installer for the hook with explicit
    review rather than editing settings silently.
