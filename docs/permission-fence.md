@@ -68,3 +68,9 @@ on what the agent host supports.
   campaign checks for Windows and sandbox environments before acting.
 - A verified declaration is not a signature and not evidence of intent.
 - This slice records and compares; it does not enforce.
+
+An optional host hook guard proof of concept now exists in
+`docs/host-hook-guard.md` (`scripts/host_hook_guard.py`). It can deny common
+PreToolUse writes into a skill root on Codex or Claude Code when a hook is
+installed. It is not installed by default, is not a sandbox, and is not a
+complete enforcement boundary.
