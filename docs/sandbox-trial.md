@@ -52,6 +52,27 @@ isolation object, stdout/stderr (capped at 64 KB each, with byte count, SHA-256
 and truncated flag), and the `not_proof` boundary notes. With `--state-dir`, a
 local JSON record is written; nothing is uploaded.
 
+## Optional syscall observation (`--trace`)
+
+`--trace` makes the trial run the command under `strace` and records a small
+syscall summary (execve paths, connect attempts, and unlink/rename counts). It
+needs an image that contains `strace`; the default `python:3.12-slim` does not.
+An observer Dockerfile is included:
+
+```bash
+docker build -t skill-atlas-sandbox-observer:local examples/sandbox-trial-observer
+python3 scripts/skill_atlas.py security sandbox run ... \
+  --image skill-atlas-sandbox-observer:local --trace --confirm --by "Your Name"
+```
+
+The observer wraps the operator command with
+`strace -f -qq -e trace=execve,socket,connect,unlink,unlinkat,rename,renameat`
+and writes the trace to `/tmp/trace.log`; it is emitted after a
+`__SKILL_ATLAS_TRACE__` marker, split out of the program's stderr, and stored
+as `result.trace` (counts, whole `execve` paths, connect attempt lines, raw
+trace with cap/SHA-256). The trace is evidence, not a complete audit: it only
+covers those syscall classes, no packet capture, and `strace` can be detected.
+
 ## First real run — 2026-12-22
 
 Command: `security sandbox run --path examples/sandbox-trial-demo --command
@@ -71,10 +92,20 @@ The exact JSON record is kept in the local workspace evidence folder. This demo
 shows the documented isolation for one benign command; it does not show what a
 malicious skill would do or that a clean run is safe.
 
+The optional trace run on the same fixture (observer image built from
+`examples/sandbox-trial-observer`) succeeded with exit 0 in about 0.6 s. Its
+trace summary: `execve` 5, `socket` 1, `connect` 1; the connect attempt showed
+`connect(... sin_addr=inet_addr("1.1.1.1") ... 80) = -1 ENETUNREACH (Network is
+unreachable)`. `execve` paths included `/bin/sh`, `/usr/bin/id`,
+`/usr/bin/run-parts`, `/usr/local/bin/python3`. The program's stdout/stderr was
+separated from the trace marker.
+
 ## Not provided / not proven
 
-- No syscall, file-write, process-tree or packet-level tracing. The pilot
-  records only stdout/stderr/exit status and relies on Docker's flags.
+- Without `--trace`, the pilot records only stdout/stderr/exit status and relies
+  on Docker's flags. With `--trace`, observation covers only the listed syscall
+  classes, not packet contents, all file writes, or an all-seeing process tree.
+  `strace` can be detected (ptrace), and absence of trace events is not proof.
 - It does not run a model, follow SKILL.md, or pick a command for you. You must
   choose and review the command.
 - It does not prove safety; a clean or silent trial can mean the skill detected

@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -69,7 +70,7 @@ def _validate_command(command: str) -> str:
 
 
 def build_plan(path: str | Path, command: str, image: str = DEFAULT_IMAGE,
-               timeout_seconds: int = DEFAULT_TIMEOUT_SECONDS) -> dict[str, Any]:
+               timeout_seconds: int = DEFAULT_TIMEOUT_SECONDS, trace: bool = False) -> dict[str, Any]:
     """Build a reviewable plan without starting a container."""
     candidate = _candidate(path)
     command = _validate_command(command)
@@ -98,6 +99,7 @@ def build_plan(path: str | Path, command: str, image: str = DEFAULT_IMAGE,
         "timeout_seconds": timeout,
     }
     plan = {
+        "trace": bool(trace),
         "schema_version": SCHEMA_VERSION,
         "status": "plan",
         "candidate": candidate,
@@ -119,6 +121,9 @@ def build_plan(path: str | Path, command: str, image: str = DEFAULT_IMAGE,
             "Static review and explicit human review remain the gates; this does not approve a skill.",
         ],
     }
+    if trace:
+        isolation["trace"] = "strace: execve, socket, connect, unlink, unlinkat, rename, renameat"
+        plan["notes"].append("Trace is enabled with strace; it needs an image that includes strace (for example the observer Dockerfile). The trace is captured separately and summarized.")
     plan["docker_command"] = docker_argv(plan, "skill-atlas-trial-<run>")
     return plan
 
@@ -131,6 +136,12 @@ def docker_argv(plan: dict[str, Any], container_name: str) -> list[str]:
         # Docker's --mount syntax is comma-delimited; refuse an ambiguous path
         # rather than passing a value that means something else.
         raise SandboxTrialError("candidate path cannot contain a comma for this Docker --mount form")
+    inner = plan["command"]
+    if plan.get("trace"):
+        trace_syscalls = "execve,socket,connect,unlink,unlinkat,rename,renameat"
+        inner = ("strace -f -qq -e trace=" + trace_syscalls
+                 + " -o /tmp/trace.log -- /bin/sh -lc " + shlex.quote(plan["command"])
+                 + "; rc=$?; printf '\\n__SKILL_ATLAS_TRACE__\\n' >&2; cat /tmp/trace.log >&2; exit $rc")
     argv = [
         "docker", "run", "--rm", "--name", container_name,
         "--pull", "never",
@@ -150,7 +161,7 @@ def docker_argv(plan: dict[str, Any], container_name: str) -> list[str]:
         "--env", "HOME=/work",
         "--env", "PYTHONDONTWRITEBYTECODE=1",
         "--stop-timeout", "2",
-        plan["image"], "/bin/sh", "-lc", plan["command"],
+        plan["image"], "/bin/sh", "-lc", inner,
     ]
     return argv
 
@@ -163,6 +174,25 @@ def _captured(text: str) -> dict[str, Any]:
         "sha256": hashlib.sha256(data).hexdigest(),
         "truncated": len(data) > MAX_CAPTURE_BYTES,
     }
+
+
+def _summarize_trace(text: str) -> dict[str, Any]:
+    """Parse the strace excerpt into small, human-readable evidence fields."""
+    counts: dict[str, int] = {}
+    execs: list[str] = []
+    connects: list[str] = []
+    for line in text.splitlines():
+        match = re.match(r"^\d+\s+(\w+)\(", line)
+        if match:
+            name = match.group(1)
+            counts[name] = counts.get(name, 0) + 1
+        if 'execve("' in line:
+            path = re.search(r'execve\("([^"]+)"', line)
+            if path:
+                execs.append(path.group(1))
+        if "connect(" in line:
+            connects.append(line.strip()[:300])
+    return {"counts": counts, "execve_paths": execs, "connect_attempts": connects}
 
 
 def run_trial(plan: dict[str, Any], confirm: bool = False, by: str | None = None,
@@ -220,6 +250,19 @@ def run_trial(plan: dict[str, Any], confirm: bool = False, by: str | None = None
         "notes": list(plan["notes"]),
         "not_proof": list(plan["not_proof"]),
     }
+    if plan.get("trace"):
+        marker = "\n__SKILL_ATLAS_TRACE__\n"
+        head, sep, tail = stderr.rpartition(marker)
+        if sep:
+            stderr = head
+            trace_text = tail
+            result["stderr"] = _captured(stderr)
+            result["trace"] = {"enabled": True, "format": "strace",
+                               "summary": _summarize_trace(trace_text),
+                               "raw": _captured(trace_text)}
+        else:
+            result["trace"] = {"enabled": True, "format": "strace",
+                               "error": "trace marker not found; stderr includes all output"}
     if timed_out:
         result["notes"].append("The outer timeout fired; docker kill was requested for the container.")
     if state_dir is not None and str(state_dir).strip():
@@ -247,6 +290,7 @@ def render_plan(plan: dict[str, Any]) -> str:
         f"- network: `{plan['isolation']['network']}`; root filesystem: read-only",
         f"- user: `{plan['isolation']['user']}`; caps: none; pids: {plan['isolation']['pids_limit']}; memory: {plan['isolation']['memory']}; cpus: {plan['isolation']['cpus']}",
         f"- timeout: {plan['isolation']['timeout_seconds']}s",
+        f"- trace: {'strace (needs an image with strace)' if plan.get('trace') else 'off'}",
         "",
         "## Docker command (review before running)",
         "",
@@ -275,6 +319,16 @@ def render_result(result: dict[str, Any]) -> str:
     ]
     if result.get("record_path"):
         lines.append(f"- record: `{result['record_path']}`")
+        lines.append("")
+    if result.get("trace", {}).get("enabled"):
+        trace = result["trace"]
+        if trace.get("error"):
+            lines.append(f"- trace: {trace['error']}")
+        else:
+            lines.append("- trace counts: " + ", ".join(f"{k}={v}" for k, v in (trace.get("summary") or {}).get("counts", {}).items()))
+            lines.append("- trace execve: " + ", ".join((trace.get("summary") or {}).get("execve_paths", [])))
+            attempts = (trace.get("summary") or {}).get("connect_attempts", [])
+            lines.append("- trace connect attempts: " + (" ; ".join(attempts) if attempts else "none"))
         lines.append("")
     for stream in ("stdout", "stderr"):
         cap = result[stream]

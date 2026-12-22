@@ -134,6 +134,45 @@ class SandboxTrialTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 2)
         self.assertIn("--confirm", proc.stderr)
 
+    def test_trace_plan_wraps_the_command_with_strace(self):
+        plan = sandbox_trial.build_plan(self.candidate, "python3 /candidate/probe.py", trace=True)
+        self.assertTrue(plan["trace"])
+        self.assertIn("strace", plan["isolation"]["trace"])
+        argv = sandbox_trial.docker_argv(plan, "test-name")
+        self.assertIn("strace -f -qq -e trace=execve,socket,connect", argv[-1])
+        self.assertIn("__SKILL_ATLAS_TRACE__", argv[-1])
+        self.assertIn("python3 /candidate/probe.py", argv[-1])
+
+    def test_trace_summary_counts_execve_and_connect(self):
+        text = ('17    execve("/usr/local/bin/python3", ["python3"], 0x0) = 0\n'
+                '17    socket(AF_INET, SOCK_STREAM, IPPROTO_TCP) = 3\n'
+                '17    connect(3, {sa_family=AF_INET, sin_port=htons(80)}, 16) = -1 ENETUNREACH\n')
+        summary = sandbox_trial._summarize_trace(text)
+        self.assertEqual(summary["counts"], {"execve": 1, "socket": 1, "connect": 1})
+        self.assertEqual(summary["execve_paths"], ["/usr/local/bin/python3"])
+        self.assertIn("ENETUNREACH", summary["connect_attempts"][0])
+
+    def test_mock_trace_run_splits_program_stderr_from_trace(self):
+        plan = sandbox_trial.build_plan(self.candidate, "python3 /candidate/probe.py", trace=True)
+
+        class FakeProc:
+            returncode = 0
+
+            def communicate(self, timeout=None):
+                return ("probe output\n",
+                        "program stderr\n\n__SKILL_ATLAS_TRACE__\n"
+                        '17    execve("/usr/local/bin/python3", ["python3"], 0x0) = 0\n'
+                        '17    connect(3, {sa_family=AF_INET, sin_port=htons(80)}, 16) = -1 ENETUNREACH\n')
+
+        with mock.patch("sandbox_trial.shutil.which", return_value="/usr/bin/docker"), \
+             mock.patch("sandbox_trial.subprocess.Popen", return_value=FakeProc()), \
+             mock.patch("sandbox_trial.subprocess.run"):
+            result = sandbox_trial.run_trial(plan, confirm=True, by="tester")
+        self.assertEqual(result["stderr"]["text"], "program stderr\n")
+        self.assertEqual(result["trace"]["summary"]["counts"],
+                         {"execve": 1, "connect": 1})
+        self.assertIn("ENETUNREACH", result["trace"]["summary"]["connect_attempts"][0])
+
 
 if __name__ == "__main__":
     unittest.main()

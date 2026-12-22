@@ -173,7 +173,9 @@ container with a read-only `/candidate` mount, tmpfs `/work`/`/tmp`, uid
 65534, all capabilities dropped, no-new-privileges, and CPU/memory/PID limits.
 It records stdout/stderr (capped, hashed) and the exit code to a local JSON
 record. It is a first pilot: no syscall or packet tracing, not a VM, not proof
-of safety. See [Sandbox trial](sandbox-trial.md).
+of safety. Optional `--trace` adds a `strace` summary (execve/connect and
+unlink/rename) and needs an image with `strace`; see
+[Sandbox trial](sandbox-trial.md).
 
 ## Permission declaration
 
