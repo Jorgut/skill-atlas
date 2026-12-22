@@ -39,6 +39,11 @@ default workflow:
 
 1. Run strict static review and read its verdict and findings:
    `python3 scripts/security_review_skills.py --path <candidate> --strict --format markdown`
+   If the user is not technical, lead with the plain-language card:
+   `python3 scripts/skill_atlas.py security explain --path <candidate> --lang zh`
+   (use their language). Show its decision, headline and short reasons first; do
+   not lead with rule ids or line numbers. Use `--details` for an expert handoff
+   or when asked. "safe" never means guaranteed safe.
 2. Put the candidate in the local quarantine:
    `python3 scripts/skill_atlas.py quarantine add --source <candidate> --name <name>`
 3. Inspect it: `quarantine show --name <name>`, the permission sheet

@@ -43,6 +43,10 @@ def guide() -> dict[str, Any]:
                 "command": "python3 scripts/skill_atlas.py sync setup --project . --confirm",
                 "purpose": "Install the optional macOS push reminder (preview without --confirm).",
             },
+            {
+                "command": "python3 scripts/skill_atlas.py security explain --path <skill> --lang zh",
+                "purpose": "Show a non-technical safety card before installing a skill (also --lang en; --details for experts).",
+            },
         ],
         "workflows": [
             {"name": "Agent environment scan", "doc": f"{REPO}/blob/main/docs/agent-environments.md"},
@@ -50,6 +54,7 @@ def guide() -> dict[str, Any]:
             {"name": "Disk usage audit", "doc": f"{REPO}/blob/main/docs/disk-scan.md"},
             {"name": "Sync notifications", "doc": f"{REPO}/blob/main/docs/sync-notify.md"},
             {"name": "Sync setup", "doc": f"{REPO}/blob/main/docs/sync-setup.md"},
+            {"name": "Plain-language security card", "doc": f"{REPO}/blob/main/docs/security-explain.md"},
             {"name": "Beginner guide", "doc": f"{REPO}/blob/main/docs/GETTING_STARTED.en.md"},
         ],
         "safety": [
@@ -63,6 +68,7 @@ def guide() -> dict[str, Any]:
             "Run projects audit on each active project.",
             "If disk is tight, run disk scan and review before cleanup.",
             "For push reminders, run sync setup (macOS) or sync notify from a hook.",
+            "Before installing a skill, ask for a plain-language security check.",
         ],
     }
 
