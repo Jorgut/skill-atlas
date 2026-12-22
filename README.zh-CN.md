@@ -10,14 +10,14 @@
 
 网站：[jorgut.github.io/skill-atlas](https://jorgut.github.io/skill-atlas/)
 
-**本地 Agent 环境图谱** —— 你的 agent 实际看到什么、加载什么、哪些副本已经分叉。
+**本地 Agent 环境图谱与技能信任账本** —— 你的 Agent 看到了什么、加载了什么、哪些副本已经分叉，以及在安装前能信任什么。
 
 [![skills.sh](https://img.shields.io/badge/skills.sh-Jorgut/skill--atlas-8A2BE2?style=flat-square)](https://skills.sh/Jorgut/skill-atlas)
 [![Install with npx](https://img.shields.io/badge/npx%20skills%20add-Jorgut%2Fskill--atlas-000?style=flat-square)](https://github.com/Jorgut/skill-atlas)
 ![License](https://img.shields.io/github/license/Jorgut/skill-atlas?style=flat-square)
 ![Agent Skill](https://img.shields.io/badge/Agent%20Skill-Skill%20Manager-111111?style=flat-square)
 
-你的机器上运行着编码 Agent。Skill Atlas 告诉你哪些 Agent 真实存在、它们从哪里加载规则和 Skill、你的 Skill Atlas 副本是否彼此不一致，以及项目副本在哪里发生了漂移——默认只读。
+你的机器上运行着编码 Agent。Skill Atlas 告诉你哪些 Agent 真实存在、它们从哪里加载规则和 Skill、你的 Skill Atlas 副本是否彼此不一致，以及项目副本在哪里发生了漂移——默认只读。从 0.26 起，它还为 Skill 维护一份本地信任账本：静态结构审查、隔离区、digest 锁定、权限单、更新 diff 和来源记录——不执行技能代码，也不上传数据。
 
 它是一个本地感知、跨平台的 Agent Skill 管理器。它盘点已安装的 Skill，检测重复与软链接，规划更新与合并，发现替代品与竞品，为产品和专业工作流推荐 Skill 组合，验证多 Skill 编排，指导跨 Agent 工具的共享项目上下文与交接，报告关于已安装编码 Agent 工具和项目副本的只读本地证据，并可通过本地文件传递紧凑的跨 Agent 交接消息。
 
@@ -37,6 +37,42 @@ Skill Atlas 源于一次具体故障，而不是一份功能清单。
 - **这些副本的项目文档已经漂移。** 不同副本的 `AGENTS.md`、`CLAUDE.md` 和状态文件并不一致，因此 Agent 的认知取决于它打开的是哪个 checkout。审计会对列出的项目文档计算哈希，报告哪些副本不同，但不打印其内容。
 - **已配置文件不等于已加载规则。** 磁盘上存在规则文件，并不能证明 Agent 读取过它。扫描的证据阶梯止步于 `configured`；从不声称运行时加载，协作指南把 **已配置**、**已加载** 和 **交接已验证** 作为彼此独立的断言。
 - **交接曾被假定，而不是留下回执。** 可选的本地交接消息现在会记录信封、仅追加的回执，以及消息要求批准时由人记录的批准。不会向网络发送任何内容，也不会启动或通知任何 Agent。
+
+## Skill 信任与安全
+
+Skill Atlas 还回答第二个问题：*这个 Skill 能不能信，审过之后有没有改过？* 信任层完全在本地运行、先审阅后采纳。它不把目录排名、安装量或第三方 “safe” 标签当作证据，也不下载 Skill 内容。
+
+| 步骤 | 命令或产物 |
+|---|---|
+| 审查候选 | `python3 scripts/security_review_skills.py --path DIR --strict` — 检查安装期执行指令、解码→执行链、凭据存储、捆绑加载器等结构信号 |
+| 查看能力 | `security permissions --path DIR` — 联网主机、路径、命令；可与可选的 `permissions.json` 声明对比 |
+| 进入技能目录前先隔离 | `quarantine add` → `show` → `approve --confirm`；`unsafe` 不能离开，`review-needed` 需要 `--accept-review` |
+| 比较更新 | `security diff --old DIR --new DIR` — 文件、finding 与权限差异 |
+| 锁定已审内容 | `trust pin` / `trust verify` — 目录树 digest（含 `node_modules`）、文件映射、批准与准入；`--commit` / `--tag` 溯源与离线 Git 签名状态 |
+| 已知恶意指标 | `security ioc import --file FILE` — sha256、域名、文件名、技能名、URL |
+| 自愿共享信号 | `security reputation export` / `import` — 按 digest 的匿名信号；不上传、不排名 |
+| 查看新增与变化 | `security audit --changes` — 相对上次本地快照新增、变更、移除的目录 |
+
+`python3 scripts/skill_atlas.py security audit --format json` 运行全量自查：验证与来源 flags、origin（`codex-system`、`vendor-import`、`plugin-cache`、`loadable`、`other`）、目录树 digest、静态 finding、权限单与声明、IOC 与信誉匹配。`--record-sources` 同时保存基线快照。
+
+**边界。** 信任层是静态的：不运行 Skill 代码，没有沙箱，也不阻止宿主加载另一个目录。`safe` 不是安全证明，`review-needed` 表示需要人看，`unsafe` 不应离开隔离区。宿主级强制需要 hook 或沙箱，Skill Atlas 自己并不提供。参见[安全自查](docs/security-self-check-2026-12-22.md)、[trust pins](docs/trust-pins.md)、[隔离区](docs/cli-reference.md#quarantine)、[匿名信誉共享](docs/reputation-sharing.md)和[权限围栏](docs/permission-fence.md)。
+
+## 0.37.0-beta 主要更新
+
+0.26–0.37 这条 beta 线为环境图谱补上了本地「技能信任层」：
+
+- **0.26** — 面向 campaign 结构信号的红旗扫描器（安装期指令、编码/压缩执行链、捆绑加载器）、`security audit` 自查、`trust pin` digest 覆盖 `node_modules`
+- **0.27** — 来源账本（first seen、来源 flags、owners）与静态权限单
+- **0.28** — `security diff` 更新门禁
+- **0.29** — 隔离区流程：`add` → 复核 → `approve --confirm`
+- **0.30** — 本地 IOC 清单导入与匹配
+- **0.31** — `trust verify` 中的 commit/tag 溯源与离线 Git 签名状态
+- **0.32** — 可选 `permissions.json` 的声明对比；权限围栏设计说明
+- **0.33** — 匿名信誉导出/导入与 hash stability
+- **0.34–0.36** — imagegen 与 screenshot 复核带来的误报修复
+- **0.37** — SKILL.md 顶部的预安装流程与 `security audit --changes`
+
+完整自查：[docs/security-self-check-2026-12-22.md](docs/security-self-check-2026-12-22.md)。逐步历史：[docs/ITERATION_LOG.md](docs/ITERATION_LOG.md)。
 
 ## 30 秒演示
 
