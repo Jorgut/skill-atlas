@@ -1,7 +1,7 @@
 # Iteration log
 
 Last updated: 2026-12-22
-Current release: **0.46.0-beta**
+Current release: **0.47.0-beta**
 Source checkout: `/Users/aj/Jorgut-skills/skill-atlas`
 Deployment copy: `~/.cc-switch/skills/skill-atlas`
 
@@ -66,6 +66,7 @@ open.
 | 0.44.0 | #136 | Precision fixes for five unsafe rules (destructive-rm flag parser; Markdown context downgrades for credential-upload/remote-exec/prompt-injection/secret-path); sandbox demo no longer a counted skill | Re-audit on 700 shared dirs: unsafe 61→24, review-needed 272→310, safe 374→376, 0 safe→unsafe. Precision improvement, not a safety clearance |
 | 0.45.0 | #139 | Third precision pass: fixture paths, build/cache rm targets, guidance/table wording, Markdown code curl/secret patterns, minified HTTP client | v8→v9: unsafe 24→7 (16→4 distinct digests), review-needed 310→327, safe 375→375, 0 safe→unsafe. Four manual-review candidates remain |
 | 0.46.0 | #141 | Plain-language `security explain` verdict card (`--lang en/zh`, `--details`); maps rule findings to everyday consequences and a default decision | Non-technical user path; does not create a verdict, execute the skill, or claim a guarantee; executable details hidden by default |
+| 0.47.0 | #144 | Remote reference pins: `security references pin/verify/list` hash named HTTPS URL content, detect byte changes, guarded public fetch and opt-in network | Example.com pin→verify unchanged (577 bytes); not proof of safety and no auto-discovery/background check |
 
 
 ## Version note (2026-12-07)

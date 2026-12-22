@@ -66,9 +66,9 @@ instead of content. See [remote reference pins](docs/security-references.md).
 
 **Limits.** The trust layer is static by default: it runs no skill code and does not block a host from loading another directory. A `safe` verdict is not proof of safety, `review-needed` means a person should look, and `unsafe` should not leave quarantine. An optional [host hook guard](docs/host-hook-guard.md) proof of concept can deny common writes into skill roots when a host hook is installed; it is not installed by default and is not a complete enforcement boundary. An opt-in [Docker sandbox trial](docs/sandbox-trial.md) pilot can run one explicit command against a read-only candidate in a disposable container; it is not automatic and a clean trial is not proof of safety. See [the security self-check](docs/security-self-check-2026-12-22.md), [trust pins](docs/trust-pins.md), [quarantine](docs/cli-reference.md#quarantine), [reputation sharing](docs/reputation-sharing.md) and [permission fence](docs/permission-fence.md).
 
-## What's new in 0.46.0-beta
+## What's new in 0.47.0-beta
 
-The 0.26–0.46 beta line adds a local skill trust layer to the environment atlas:
+The 0.26–0.47 beta line adds a local skill trust layer to the environment atlas:
 
 - **0.26** — structural red-flag scanner (install-time directives, encoded/compressed exec chains, bundled loaders), `security audit` self-check, `trust pin` digests that include `node_modules`
 - **0.27** — source ledger (first seen, source flags, owners) and static permission sheet
@@ -89,6 +89,7 @@ The 0.26–0.46 beta line adds a local skill trust layer to the environment atla
 - **0.44** — precision fixes for five high-noise rules; re-audit unsafe 61 → 24 on shared dirs
 - **0.45** — third precision pass: fixtures/build cleanup/guidance contexts; re-audit unsafe 24 → 7
 - **0.46** — plain-language `security explain` verdict card (en/zh); non-technical user path
+- **0.47** — remote reference pins: hash named HTTPS references and detect byte changes
 
 Full 2026-12-22 self-check: [docs/security-self-check-2026-12-22.md](docs/security-self-check-2026-12-22.md). Step-by-step history: [docs/ITERATION_LOG.md](docs/ITERATION_LOG.md).
 
@@ -687,7 +688,7 @@ The next iteration is scoped in [Evidence-Driven Agent Workflows](docs/roadmap-e
 
 ## Status
 
-Skill Atlas is currently `0.46.0-beta`. Interfaces and platform adapters may change before the stable release.
+Skill Atlas is currently `0.47.0-beta`. Interfaces and platform adapters may change before the stable release.
 
 ## Copyright and license
 
