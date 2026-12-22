@@ -487,9 +487,10 @@ For every already-installed skill, run the read-only self-check:
 ```bash
 python3 <skill-root>/scripts/skill_atlas.py security audit --format json   # full report on stdout
 python3 <skill-root>/scripts/skill_atlas.py security audit --format markdown
+python3 <skill-root>/scripts/skill_atlas.py security audit --record-sources  # also update the local source registry
 ```
 
-It lists every inventory record's source/root class, tree digest (including `node_modules`), static verdict, and rule counts; it also reports same-name skills whose digests differ. It does not execute skills or use the network.
+It lists every inventory record's source/root class, tree digest (including `node_modules`), static verdict, and rule counts; it also reports same-name skills whose digests differ. It adds a **source assessment** (types, hosts, owners, first-seen from the local source registry, age of local Git history, author skill count; flags `static-host`, `new-repo`, `name-collision`, `unknown-source`, `first-seen-recently`) and a **permission sheet** (network hosts, paths, read/write paths, commands, install commands, credential rules). Permissions are static text heuristics, not a complete capability model. `--record-sources` writes first-seen data to `~/.local/share/skill-atlas/source-registry.json`; without it the command writes nothing. Reputation never uses install counts or rankings, and repo age is known only when the skill directory has local Git history. It does not execute skills or use the network.
 
 Optional OpenCode legacy manager commands:
 

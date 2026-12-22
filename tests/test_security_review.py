@@ -120,6 +120,9 @@ class SecuritySelfcheckTests(unittest.TestCase):
         for entry in report["skills"]:
             self.assertTrue(entry["digest"].startswith("sha256:"))
             self.assertIn("root_classes", entry)
+            self.assertIn("permissions", entry)
+            self.assertIn("source", entry)
+            self.assertIn("flags", entry["source"])
         self.assertEqual(report["summary"]["name_collisions"], [])
         self.assertTrue(security_selfcheck.render_markdown(report).startswith("# Skill security self-check"))
 

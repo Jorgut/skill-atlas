@@ -103,14 +103,23 @@ Review default local user skill roots:
 python3 <skill-root>/scripts/security_review_skills.py --format markdown
 ```
 
-Run the read-only self-check over every local skill directory (source class,
-tree digest including `node_modules`, findings, name collisions):
+Run the self-check over every local skill directory (source assessment, tree
+digest including `node_modules`, findings, permission sheet, name collisions):
 
 ```bash
 python3 <skill-root>/scripts/skill_atlas.py security audit --format json
 python3 <skill-root>/scripts/skill_atlas.py security audit --format markdown
 python3 <skill-root>/scripts/skill_atlas.py security audit --root ~/skills --strict
+python3 <skill-root>/scripts/skill_atlas.py security audit --record-sources
 ```
+
+Each entry includes `source` (`types`, `hosts`, `owners`, `first_seen`,
+`repo_age_days`, `author_skills_seen`, `flags`) and `permissions` (`hosts`,
+`paths`, `read_paths`, `write_paths`, `commands`, `install_commands`,
+`credential_rules`). Both are local static heuristics; install counts and
+rankings are never used. `--record-sources` writes first-seen data to
+`~/.local/share/skill-atlas/source-registry.json` (or `--registry PATH`); the
+command is otherwise read-only and never executes a skill or uses the network.
 
 The scanner includes `node_modules` in the pin digest and review traversal. For
 vendored files it reports only a same-file encoded/compressed + execution chain
