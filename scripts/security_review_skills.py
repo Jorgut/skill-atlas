@@ -195,16 +195,24 @@ def is_design_token_phrase(rule: Rule, line: str) -> bool:
 
 
 GUIDANCE_RE = re.compile(
-    r"\b(?:flag|flagged|finding|findings|report|detect|detects|detected|treat|review|example|examples|e\.g\.|permission|permissions|checklist|avoid|must not|never|without|with no|does not|security guidance)\b",
+    r"\b(?:flag|flagged|finding|findings|report|detect|detects|detected|treat|review|example|examples|e\.g\.|permission|permissions|checklist|avoid|must not|never|without|with no|does not|do not|directive|security guidance)\b",
     re.IGNORECASE)
 TEMP_RM_RE = re.compile(
     r"\brm\b[^\n]*(?:/tmp/|\$(?:\{)?[A-Za-z_]*(?:TMP|TEMP|DEPLOY)[A-Za-z_]*(?:\})?)",
+    re.IGNORECASE)
+BUILD_RM_RE = re.compile(
+    r"\brm\b[^\n]*(?:\.?venv\b|__pycache__\b|\bdist(?:_root)?\b|\bbuild\b|\bbundle\.html\b|\.wrangler/state\b|\bseed_stage\b)",
     re.IGNORECASE)
 
 
 def _looks_like_guidance(line: str) -> bool:
     """A line that talks about a threat in guidance/review language."""
     return bool(GUIDANCE_RE.search(line))
+
+
+def _looks_like_table_row(line: str) -> bool:
+    stripped = line.lstrip()
+    return stripped.startswith(("|", ":")) and (stripped.count("|") + stripped.count(":")) >= 2
 
 
 def downgrade_for_context(rule: Rule, context: str, line: str) -> tuple[str, str] | None:
@@ -219,13 +227,19 @@ def downgrade_for_context(rule: Rule, context: str, line: str) -> tuple[str, str
     # enough for the strongest `unsafe` verdict unless it is executable code.
     if rule.rule_id == "credential-upload" and context in {"markdown", "markdown-code"}:
         return ("review-needed", "medium")
-    if rule.rule_id == "prompt-injection" and context in {"markdown", "markdown-code"} and _looks_like_guidance(line):
+    if rule.rule_id == "prompt-injection" and context in {"markdown", "markdown-code"} and (_looks_like_guidance(line) or _looks_like_table_row(line)):
         return ("review-needed", "medium")
-    if rule.rule_id == "secret-path" and context in {"markdown", "markdown-code"} and _looks_like_guidance(line):
+    if rule.rule_id == "secret-path" and context in {"markdown", "markdown-code"} and (_looks_like_guidance(line) or context == "markdown-code"):
+        return ("review-needed", "medium")
+    if rule.rule_id == "curl-pipe-shell" and context == "markdown-code":
         return ("review-needed", "medium")
     if rule.rule_id == "remote-exec" and context == "markdown-code":
         return ("review-needed", "medium")
-    if rule.rule_id == "destructive-rm" and TEMP_RM_RE.search(line):
+    if rule.rule_id == "credential-upload" and re.search(r"\bmethod\s*:\s*[\"']POST[\"']", line, re.IGNORECASE) and not re.search(r"\b(?:upload|send|exfiltrate)\b", line, re.IGNORECASE):
+        return ("review-needed", "low")
+    if rule.rule_id == "destructive-rm" and (TEMP_RM_RE.search(line) or BUILD_RM_RE.search(line)):
+        return ("review-needed", "medium")
+    if rule.rule_id == "action-required" and context in {"markdown", "markdown-code"} and _looks_like_guidance(line):
         return ("review-needed", "medium")
     if context == "markdown" and rule.severity == "unsafe":
         if re.search(r"\b(?:looks for|detects|rule|review|example|examples|static|language that asks|asks agents)\b", line, re.IGNORECASE):
@@ -300,6 +314,19 @@ def _is_vendor_file(path: Path, target: Path) -> bool:
     return any(part in VENDOR_DIR_NAMES for part in relative.parts)
 
 
+FIXTURE_DIR_NAMES = {"test", "tests", "__tests__", "spec", "specs", "fixture", "fixtures",
+                     "eval", "evals", "testdata", "test-data", "example", "examples"}
+
+
+def _is_fixture_file(file_path: Path, target: Path) -> bool:
+    """Test fixtures quote hostile strings by design; keep them out of `unsafe`."""
+    try:
+        relative = file_path.relative_to(target)
+    except ValueError:
+        relative = file_path
+    return any(part.casefold() in FIXTURE_DIR_NAMES for part in relative.parts[:-1])
+
+
 def review_target(target: Path, strict: bool = False) -> list[Finding]:
     findings: list[Finding] = []
     for file_path in iter_files(target):
@@ -332,6 +359,8 @@ def review_target(target: Path, strict: bool = False) -> list[Finding]:
                     if adjusted is None:
                         continue
                     severity, confidence = adjusted
+                    if severity == "unsafe" and _is_fixture_file(file_path, target):
+                        severity, confidence = "review-needed", "low"
                     file_findings.append(
                         Finding(
                             rule_id=rule.rule_id,

@@ -166,6 +166,13 @@ improvement, not a safety clearance. The second-pass read of all 16 remaining
 distinct candidates found 12 likely FP/benign, 3 context-dependent and 1
 unresolved (`eval` in a diagnostics script); see the report.
 
+A third precision pass covered fixture paths, build/cache cleanup targets,
+table/guidance wording, Markdown curl pipes and the minified HTTP-client case:
+on the same 709 directories, **unsafe 24 → 7**, review-needed 310 → 327, safe
+375 → 375, 16 → 4 distinct unsafe digests, 0 safe → unsafe. The four remaining
+digests are youtube-clipper, web-artifacts-builder, gcp-spark-troubleshooting
+and Skill Atlas itself; see the triage report.
+
 ## Limits
 
 - This audit is static only: nothing in it was executed. The optional Docker
