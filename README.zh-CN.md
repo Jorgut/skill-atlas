@@ -55,7 +55,7 @@ Skill Atlas 还回答第二个问题：*这个 Skill 能不能信，审过之后
 
 `python3 scripts/skill_atlas.py security audit --format json` 运行全量自查：验证与来源 flags、origin（`codex-system`、`vendor-import`、`plugin-cache`、`loadable`、`other`）、目录树 digest、静态 finding、权限单与声明、IOC 与信誉匹配。`--record-sources` 同时保存基线快照。
 
-**边界。** 信任层是静态的：不运行 Skill 代码，没有沙箱，也不阻止宿主加载另一个目录。`safe` 不是安全证明，`review-needed` 表示需要人看，`unsafe` 不应离开隔离区。可选的[宿主 hook guard](docs/host-hook-guard.md) 概念验证在安装宿主 hook 后可拒绝写入技能根目录的常见写操作；它默认不安装，也不是完整的强制边界。沙箱仍未提供。参见[安全自查](docs/security-self-check-2026-12-22.md)、[trust pins](docs/trust-pins.md)、[隔离区](docs/cli-reference.md#quarantine)、[匿名信誉共享](docs/reputation-sharing.md)和[权限围栏](docs/permission-fence.md)。
+**边界。** 信任层默认静态：不运行 Skill 代码，也不阻止宿主加载另一个目录。`safe` 不是安全证明，`review-needed` 表示需要人看，`unsafe` 不应离开隔离区。可选的[宿主 hook guard](docs/host-hook-guard.md) 概念验证在安装宿主 hook 后可拒绝写入技能根目录的常见写操作；它默认不安装，也不是完整的强制边界。可选的 [Docker 沙箱试验](docs/sandbox-trial.md) 试点会对只读候选在一次性容器里执行一条显式命令；它不是自动行为，干净结果也不是安全证明。参见[安全自查](docs/security-self-check-2026-12-22.md)、[trust pins](docs/trust-pins.md)、[隔离区](docs/cli-reference.md#quarantine)、[匿名信誉共享](docs/reputation-sharing.md)和[权限围栏](docs/permission-fence.md)。
 
 ## 0.40.0-beta 主要更新
 
