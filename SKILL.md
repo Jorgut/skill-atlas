@@ -63,6 +63,13 @@ default workflow:
 7. `security audit` checks every directory in all inventory roots; it is not a
    replacement for source review (license, author history, upstream).
 
+If the reviewed skill points at remote instructions or other named HTTPS URLs,
+pin the content you reviewed:
+`python3 scripts/skill_atlas.py security references pin --path <candidate> --url <URL>`
+Then check with `security references verify --path <candidate>` when reusing it.
+This is opt-in network, checks only those named URLs, blocks private DNS answers
+unless `--allow-private` is explicitly passed, and is not proof of safety.
+
 This is a default workflow and warning, not a host-level enforcement gate:
 Skill Atlas cannot block another installer, and the host may not load this skill
 at all. Do not claim that these steps guarantee safety or were enforced by a host.

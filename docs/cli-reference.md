@@ -194,6 +194,24 @@ record. It is a first pilot, not a VM and not proof of safety. Optional
 an image with `strace`; there is no packet capture. See
 [Sandbox trial](sandbox-trial.md).
 
+## Remote reference pins
+
+```bash
+python3 <skill-root>/scripts/skill_atlas.py security references pin \
+  --path /path/to/skill --url https://example.com/instructions.md
+python3 <skill-root>/scripts/skill_atlas.py security references verify --path /path/to/skill
+python3 <skill-root>/scripts/skill_atlas.py security references list
+```
+
+`security references` is an opt-in network check for URLs a skill tells you to
+fetch. `pin` hashes the HTTPS response (SHA-256 + size, body discarded) and
+associates it with the skill path; `verify` re-fetches and reports `unchanged`,
+`changed`, `blocked`, `unreachable` or `check-incomplete`. It only checks named
+URLs, not every URL in the skill. Public HTTPS is required by default; private
+DNS answers need the explicit `--allow-private` flag (also on `verify`), and
+redirects are checked at every hop. A matching digest is not proof of safety.
+See [Remote reference pins](security-references.md).
+
 ## Permission declaration
 
 ```bash

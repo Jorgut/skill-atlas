@@ -226,6 +226,10 @@ Verification never blocks anything and always exits 0 when the comparison ran.
 - **Not a diff of two versions.** The file map reports change against one pin;
   reviewing an old and a new version side by side is a later slice.
 
+A local pin does not cover a URL the skill tells you to fetch: that page can change
+while this directory stays unchanged. Use [remote reference pins](security-references.md)
+for named URL content (opt-in network; hash only).
+
 ## Research: identity and runtime
 
 A digest proves content identity, not publisher identity and not safety. The
