@@ -500,6 +500,19 @@ python3 <skill-root>/scripts/skill_atlas.py security diff --old /path/to/install
 
 It reports added/removed/modified files (plus binary/data changes), new and resolved static findings, and a permission diff (`new_hosts`, `new_write_paths`, `new_read_paths`, `new_commands`, `new_install_commands`, `new_credential_rules`). Verdicts: `blocked` (a new unsafe finding), `review-required` (new findings, permission expansion or a binary change), `clean` (nothing new matched). It is read-only and has `confirmation_required: true` and `applied: false`; **never apply a skill update silently** — show the diff and require explicit confirmation. A `clean` verdict is not a safety proof.
 
+Stage a candidate skill in the local quarantine before it enters an agent skill root:
+
+```bash
+python3 <skill-root>/scripts/skill_atlas.py quarantine add --source /path/to/candidate
+python3 <skill-root>/scripts/skill_atlas.py quarantine list
+python3 <skill-root>/scripts/skill_atlas.py quarantine show --name NAME
+python3 <skill-root>/scripts/skill_atlas.py quarantine approve --name NAME \
+  --dest ~/.agents/skills --by "Your Name" --confirm
+python3 <skill-root>/scripts/skill_atlas.py quarantine reject --name NAME --reason "not needed"
+```
+
+`add` copies the candidate into `~/.local/share/skill-atlas/quarantine/<name>/` and runs the static review; it downloads nothing. `approve` re-checks the digest (changes since review are refused), refuses an `unsafe` verdict, needs both `--confirm` and `--by`, needs `--accept-review` for a `review-needed` verdict, and refuses to overwrite an existing destination. `reject` deletes the pending copy. Only after `approve` does the directory move into the destination skill root; no agent should install from the network directly.
+
 Optional OpenCode legacy manager commands:
 
 ```bash

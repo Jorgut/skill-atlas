@@ -25,6 +25,7 @@ import task_lease
 import trust_pins
 import security_diff
 import security_selfcheck
+import quarantine
 import outcomes
 import handoff_context
 import handoff_advisor
@@ -1230,6 +1231,65 @@ def add_security_commands(subparsers: argparse._SubParsersAction) -> None:
     diff.add_argument("--format", choices=("markdown", "json"), default="markdown")
     diff.set_defaults(handler=handle_security)
 
+def handle_quarantine(args: argparse.Namespace) -> None:
+    try:
+        if args.action == "add":
+            result = quarantine.add(args.source, args.name, args.root, args.uri)
+        elif args.action == "list":
+            result = quarantine.list_items(args.root)
+        elif args.action == "show":
+            result = quarantine.show(args.name, args.root)
+        elif args.action == "approve":
+            result = quarantine.approve(args.name, args.dest, args.by, args.confirm,
+                                        args.root, args.accept_review)
+        else:
+            result = quarantine.reject(args.name, args.by, args.reason, args.root)
+    except quarantine.QuarantineError as exc:
+        print(f"Skill Atlas quarantine refused: {exc}", file=sys.stderr)
+        raise SystemExit(2) from None
+    if args.format == "json":
+        json_print(result)
+    else:
+        quarantine.emit_markdown(args.action, result)
+
+
+def add_quarantine_commands(subparsers: argparse._SubParsersAction) -> None:
+    q = subparsers.add_parser(
+        "quarantine", help="Stage candidate skills in quarantine before they enter a skill root.")
+    actions = q.add_subparsers(dest="action", required=True)
+    add = actions.add_parser("add", help="Copy a candidate skill into quarantine and review it.")
+    add.add_argument("--source", required=True)
+    add.add_argument("--name")
+    add.add_argument("--uri")
+    add.add_argument("--root", help="Quarantine directory (default: ~/.local/share/skill-atlas/quarantine).")
+    add.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    add.set_defaults(handler=handle_quarantine)
+    listing = actions.add_parser("list", help="List pending quarantine items.")
+    listing.add_argument("--root")
+    listing.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    listing.set_defaults(handler=handle_quarantine)
+    show = actions.add_parser("show", help="Show a pending quarantine item and its findings.")
+    show.add_argument("--name", required=True)
+    show.add_argument("--root")
+    show.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    show.set_defaults(handler=handle_quarantine)
+    approve = actions.add_parser("approve", help="Move an approved quarantine item into a skill root.")
+    approve.add_argument("--name", required=True)
+    approve.add_argument("--dest", required=True, help="Existing destination skill root.")
+    approve.add_argument("--by", required=True)
+    approve.add_argument("--confirm", action="store_true", help="Required explicit confirmation.")
+    approve.add_argument("--accept-review", action="store_true")
+    approve.add_argument("--root")
+    approve.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    approve.set_defaults(handler=handle_quarantine)
+    reject = actions.add_parser("reject", help="Remove a quarantined item without installing it.")
+    reject.add_argument("--name", required=True)
+    reject.add_argument("--by")
+    reject.add_argument("--reason")
+    reject.add_argument("--root")
+    reject.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    reject.set_defaults(handler=handle_quarantine)
+
 def handle_sync_summary(args: argparse.Namespace) -> None:
     try:
         result = agent_handoff.sync_summary(args.project, dirty_threshold=args.dirty_min_files,
@@ -1495,6 +1555,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     add_evidence_commands(subparsers)
     add_trust_commands(subparsers)
     add_security_commands(subparsers)
+    add_quarantine_commands(subparsers)
     add_outcome_commands(subparsers)
     add_context_commands(subparsers)
     add_sync_commands(subparsers)
