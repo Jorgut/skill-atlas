@@ -3,7 +3,7 @@
 After the JFrog *LeaderboardCoup* disclosure (2026-12-21), the static review was
 hardened for the campaign's structural signals and a read-only self-check was
 run over the skills installed on this machine. This page records the method and
-the first result, not a claim that any particular skill is malicious.
+the first and latest results, not a claim that any particular skill is malicious.
 
 ## What the check does
 
@@ -11,6 +11,7 @@ the first result, not a claim that any particular skill is malicious.
 python3 scripts/skill_atlas.py security audit --format json     # full report
 python3 scripts/skill_atlas.py security audit --format markdown # summary
 python3 scripts/skill_atlas.py security audit --root ~/skills --strict
+python3 scripts/skill_atlas.py security audit --record-sources    # update the local source registry
 ```
 
 For every inventory record (same roots as `manage scan`) it reports:
@@ -54,8 +55,10 @@ carry local Git history.
 and `credential_rules`. It excludes vendored `node_modules`/`dist`/`build`.
 In this inventory 379 directories mention at least one network host and 22 have
 at least one statically detected write path. It is a heuristic text extraction,
-not a complete capability model, and it does not yet compare a declared
-permission manifest with observed script behaviour.
+not a complete capability model. `security permissions --path DIR` and
+`security audit` compare an optional `permissions.json` declaration with the
+static sheet (`undeclared_*` / `unused_*`); declarations are author claims,
+not enforcement.
 
 ## Scanner changes for the campaign signals
 
@@ -96,13 +99,47 @@ The large existing buckets (`unknown-network` 5449, `env-secret` 1609,
 not a verdict on people's installed skills. The full JSON report contains local
 paths and excerpts and was kept local; only aggregate numbers are committed.
 
+## Latest run with 0.33.0 (2026-12-22)
+
+The same 875 inventory records → 707 unique directories: **unsafe 68**,
+**review-needed 265**, **safe 374**, 38 name-collision groups and one bundled
+dependency directory. No campaign chain hits. The top rule buckets are unchanged
+in shape: `unknown-network` 5461, `env-secret` 1614, `auto-install` 327,
+`agent-config` 151, `credential-upload` 75, `destructive-rm` 68, `sudo` 39,
+`encoded-blob` 35, `silent-error-swallow` 32, `remote-exec` 31.
+
+Newer features, run with `security audit --record-sources`:
+
+- source types: `unknown` 674, `github` 33; flags `unknown-source` 674,
+  `name-collision` 113 entries (38 name groups), `first-seen-recently` 707
+  (the baseline was recorded during the day).
+- `hash_stability`: **642 stable, 65 changed**. All 65 changed entries are in
+  the 38 same-name / different-digest groups: `first_digest` is recorded per
+  name, so another copy of the same name with a different digest shows as
+  changed. This is not a tamper signal by itself.
+- permission declarations: 706 `no-declaration`, 1 `compared` (Skill Atlas's
+  own `permissions.json`), 1 entry with undeclared static items. On Skill Atlas
+  itself the comparison has heavy doc/test noise (18 undeclared network hosts
+  and more); treat it as a review prompt.
+- IOC feed: 0 indicators imported, 0 hit entries. Reputation: 0 imported
+  records, 0 matched entries. Neither is a safety signal until a feed or a share
+  file is imported.
+
+`hash_stability` needs a baseline run. A longer-lived deployment will only make
+the signal meaningful after two runs across a real change.
+
 ## Limits
 
-- Static only: nothing was executed and there is no sandbox detonation.
-- Source reputation / repository age scoring and the permission summary (P0-1,
-  P0-4) are not implemented yet; `source_kind` is only a URL-shape hint today.
+- Static only: nothing was executed and there is no sandbox detonation. The
+  sandbox trial is a design note only (`docs/sandbox-trial.md`).
+- Source types, repo age, hash stability, permission declarations and the
+  static permission sheet are local heuristics (no network metadata), and are
+  not runtime enforcement. A declaration is a claim; agents can still install
+  outside this flow.
 - A `safe` verdict means none of the current rules matched. It is not proof of
   safety. Never install from a leaderboard or popularity signal.
 - Run `security audit` after installing or updating skills; run `trust pin` on
   skill directories you review. Older pins do not cover `node_modules` until
   they are re-pinned.
+- `security audit` does not automatically compare with `trust pin`; use
+  `trust verify` for digest drift.
