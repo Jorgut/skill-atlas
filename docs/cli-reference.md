@@ -156,6 +156,25 @@ otherwise `clean`. It never applies anything: `confirmation_required` is always
 true and `applied` false.  Show the diff and get explicit human confirmation
 before replacing any installed skill.
 
+## Sandbox trial (pilot)
+
+```bash
+python3 <skill-root>/scripts/skill_atlas.py security sandbox plan \
+  --path /path/to/candidate --command "python3 /candidate/probe.py" --format json
+python3 <skill-root>/scripts/skill_atlas.py security sandbox run \
+  --path /path/to/candidate --command "python3 /candidate/probe.py" \
+  --confirm --by "Your Name" --state-dir ~/.local/share/skill-atlas/sandbox-trials
+```
+
+`plan` prints the isolation flags and the exact Docker command without running
+anything. `run` requires `--confirm` and `--by`; it re-hashes the candidate,
+runs one **operator-supplied** command in a `--network none`, read-only-root
+container with a read-only `/candidate` mount, tmpfs `/work`/`/tmp`, uid
+65534, all capabilities dropped, no-new-privileges, and CPU/memory/PID limits.
+It records stdout/stderr (capped, hashed) and the exit code to a local JSON
+record. It is a first pilot: no syscall or packet tracing, not a VM, not proof
+of safety. See [Sandbox trial](sandbox-trial.md).
+
 ## Permission declaration
 
 ```bash
@@ -188,7 +207,7 @@ report. Import merges into `~/.local/share/skill-atlas/reputation.json`
 `security audit` adds `reputation` per entry and summary counts. Imports are
 unverified claims; there is no upload and no ranking. See
 [Anonymous reputation sharing](reputation-sharing.md). See also the
-[sandbox trial design note](sandbox-trial.md) (not implemented; no execution).
+[Docker sandbox trial pilot](sandbox-trial.md).
 
 ## Quarantine
 

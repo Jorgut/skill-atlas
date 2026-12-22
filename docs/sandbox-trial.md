@@ -1,51 +1,91 @@
-# Sandbox trial — design note (not implemented)
+# Sandbox trial — Docker pilot
 
-P2 exploration only. Skill Atlas does not run skill code in a sandbox today, and
-this slice adds no execution path. Running unknown code is dangerous; static
-review and explicit review remain the gates.
+**Status: explicit pilot, implemented 2026-12-22.** It is not a safety proof and
+is never run during audit. It does not automatically infer commands from a
+skill. The operator supplies the command; the trial adds one evidence point.
 
-## What a sandbox trial would be
+## What it does
 
-For a suspicious candidate that already passed static review, start a disposable
-environment and run the commands the skill asks for, then observe:
+`security sandbox plan` builds a reviewable isolation plan; `security sandbox
+run --confirm --by NAME` starts a disposable Docker container, executes one
+operator-supplied command in `/work`, and records stdout/stderr and the exit
+code. The candidate directory is mounted **read-only** at `/candidate`.
 
-- files opened or written (credential stores, shell profiles, agent config);
-- outbound network destinations and DNS lookups;
-- child processes, privilege changes, persistence attempts;
-- what the skill claims versus what it actually does.
+```bash
+python3 scripts/skill_atlas.py security sandbox plan \
+  --path examples/sandbox-trial-demo \
+  --command "python3 /candidate/probe.py" --format json
 
-A trial result is one more signal, never a pass certificate.
+python3 scripts/skill_atlas.py security sandbox run \
+  --path examples/sandbox-trial-demo \
+  --command "python3 /candidate/probe.py" \
+  --confirm --by "Your Name" \
+  --state-dir ~/.local/share/skill-atlas/sandbox-trials
+```
 
-## Minimal safety requirements
+The run requires both `--confirm` and `--by`. It also re-hashes the candidate
+and refuses if the directory changed after the plan. A malformed/unsafe command
+or a missing Docker binary/daemon is not silently ignored.
 
-1. Use a disposable container or VM, not the host. The Docker CLI is present on
-   this machine, but no image or runner is part of this slice.
-2. No network by default; if a trial needs network, use an isolated network with
-   an explicit allow-list and a recording proxy.
-3. A temporary home directory, an empty environment allow-list, no keychain,
-   no access to the real `~/.ssh`, browser data, or agent configuration.
-4. A read-only copy of the workspace; writes only to a throwaway directory.
-5. A time limit and a full activity log; destroy the environment afterwards.
-6. Only run when the user explicitly asks. Never run unreviewed candidates
-   automatically on a host.
+## Isolation flags (review them with `plan`)
 
-## Why it cannot be a gate
+- `--network none`
+- read-only root filesystem; read-only `/candidate` bind mount
+- tmpfs `/work` and `/tmp`, mode 1777, 64 MB each; working directory `/work`
+- uid/gid `65534:65534`, all capabilities dropped,
+  `no-new-privileges`, `nofile=256:256`
+- 64 PIDs, 256 MB memory, 0.5 CPU, timeout 30 s (1–300 configurable)
+- no host home, credentials or Docker socket mounted
+- `--pull never`; the image must already be local (default
+  `python:3.12-slim`)
+- `--rm` and a unique name per run; on timeout, `docker kill` is requested
 
-The 2026-12-21 skills.sh campaign checks for Windows or sandbox-like
-environments before downloading its second stage. A sandbox that observes
-nothing does not prove the skill is safe. A trial can only add evidence (or
-raise suspicion); it must never be the sole basis for approval.
+`docker_command` in the plan is the exact argv (shown quoted) and can be
+reviewed before execution. The plan is not consent; `run` needs its own
+confirm.
 
-## Possible shape (future)
+## What is recorded
 
-- `security sandbox plan --path DIR` — print the commands it would run and the
-  isolation settings for a human to review.
-- An external runner executes the plan and records JSON (file/network/process
-  events) that Skill Atlas reads back as untrusted evidence.
-- Not included in this slice: runner code, network interception, automatic
-  execution, or a sandbox claim.
+The JSON result contains: candidate path/digest/file count/bytes, image,
+command, requested-by, start/end/duration, exit code, timed-out flag, the full
+isolation object, stdout/stderr (capped at 64 KB each, with byte count, SHA-256
+and truncated flag), and the `not_proof` boundary notes. With `--state-dir`, a
+local JSON record is written; nothing is uploaded.
 
-## Status
+## First real run — 2026-12-22
 
-Documented only. The implementation would need a chosen backend and a separate
-permission review; no such backend is shipped here.
+Command: `security sandbox run --path examples/sandbox-trial-demo --command
+"python3 /candidate/probe.py" --confirm --by "Skill Atlas sandbox pilot"
+--state-dir <temp>`.
+
+Result: `status: completed`, exit code `0`, about 0.7 s. Key observations from
+the harmless probe:
+
+- `uid 65534 gid 65534`; `home /work`; `cwd /work`; Python 3.12.16
+- candidate read worked; `/work` write worked
+- write to `/candidate/probe-write.txt` → `blocked: OSError`
+- outbound socket to 1.1.1.1:80 → `blocked: OSError`
+- `host_auth_file_present False` (a real host path was absent in the container)
+
+The exact JSON record is kept in the local workspace evidence folder. This demo
+shows the documented isolation for one benign command; it does not show what a
+malicious skill would do or that a clean run is safe.
+
+## Not provided / not proven
+
+- No syscall, file-write, process-tree or packet-level tracing. The pilot
+  records only stdout/stderr/exit status and relies on Docker's flags.
+- It does not run a model, follow SKILL.md, or pick a command for you. You must
+  choose and review the command.
+- It does not prove safety; a clean or silent trial can mean the skill detected
+  the sandbox or is waiting for a trigger.
+- The container shares the host kernel; it is not a VM. Docker itself is not
+  audited here; the image tag is not pinned by default (review the image and
+  consider a digest pin).
+- It is not enabled automatically and does not replace static review, quarantine,
+  trust pinning, a host hook, or human approval.
+- No network allowlist; the default is no network. An allowlist/recording proxy
+  is future work.
+
+See [host hook guard](host-hook-guard.md) for the other, incomplete host-level
+POC. Neither layer alone is an enforcement boundary.

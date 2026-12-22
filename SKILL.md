@@ -542,9 +542,10 @@ python3 <skill-root>/scripts/skill_atlas.py security reputation status
 The export has only per-digest source types, source age, first-seen date, hash
 stability and static verdict — no names, paths or hosts. `security audit` adds a
 `reputation` field and summary counts from imported signals. Read
-[docs/reputation-sharing.md](docs/reputation-sharing.md). A sandbox trial is a
-design note only ([docs/sandbox-trial.md](docs/sandbox-trial.md)); Skill Atlas does
-not execute skill code.
+[docs/reputation-sharing.md](docs/reputation-sharing.md). An explicit sandbox trial is available
+([docs/sandbox-trial.md](docs/sandbox-trial.md)): `security sandbox plan` then
+`security sandbox run --confirm --by NAME`; it runs only an operator-supplied
+command in a disposable Docker container, never during audit and never silently.
 
 Before applying an update, compare the installed directory with the candidate:
 

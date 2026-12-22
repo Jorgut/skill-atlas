@@ -29,6 +29,7 @@ import security_permissions
 import security_reputation
 import security_review_skills
 import security_selfcheck
+import sandbox_trial
 import quarantine
 import outcomes
 import handoff_context
@@ -1262,7 +1263,34 @@ def handle_security_reputation(args: argparse.Namespace) -> None:
         raise SystemExit(2) from None
 
 
+def handle_security_sandbox(args: argparse.Namespace) -> None:
+    try:
+        if args.sandbox_action == "plan":
+            result = sandbox_trial.build_plan(args.path, args.command, image=args.image,
+                                              timeout_seconds=args.timeout_seconds)
+            if args.format == "json":
+                json_print(result)
+            else:
+                print(sandbox_trial.render_plan(result))
+            return
+        plan = sandbox_trial.build_plan(args.path, args.command, image=args.image,
+                                        timeout_seconds=args.timeout_seconds)
+        result = sandbox_trial.run_trial(plan, confirm=args.confirm, by=args.by,
+                                         state_dir=args.state_dir,
+                                         timeout_seconds=args.timeout_seconds)
+    except sandbox_trial.SandboxTrialError as exc:
+        print(f"Skill Atlas sandbox refused: {exc}", file=sys.stderr)
+        raise SystemExit(2) from None
+    if args.format == "json":
+        json_print(result)
+    else:
+        print(sandbox_trial.render_result(result))
+
+
 def handle_security(args: argparse.Namespace) -> None:
+    if getattr(args, "action", None) == "sandbox":
+        handle_security_sandbox(args)
+        return
     if getattr(args, "action", None) == "reputation":
         handle_security_reputation(args)
         return
@@ -1364,6 +1392,29 @@ def add_security_commands(subparsers: argparse._SubParsersAction) -> None:
     listing.add_argument("--state")
     listing.add_argument("--format", choices=("markdown", "json"), default="markdown")
     listing.set_defaults(handler=handle_security)
+    sandbox = actions.add_parser(
+        "sandbox", help="Plan or explicitly run an isolated Docker trial of one command (pilot).")
+    sandbox_actions = sandbox.add_subparsers(dest="sandbox_action", required=True)
+    sandbox_plan = sandbox_actions.add_parser(
+        "plan", help="Print the isolation plan and exact Docker command without running it.")
+    sandbox_plan.add_argument("--path", required=True, help="Candidate skill directory (read-only mount).")
+    sandbox_plan.add_argument("--command", required=True,
+                              help="Explicit shell command to run in /work; never inferred from SKILL.md.")
+    sandbox_plan.add_argument("--image", default=sandbox_trial.DEFAULT_IMAGE)
+    sandbox_plan.add_argument("--timeout-seconds", type=int, default=sandbox_trial.DEFAULT_TIMEOUT_SECONDS)
+    sandbox_plan.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    sandbox_plan.set_defaults(handler=handle_security)
+    sandbox_run = sandbox_actions.add_parser(
+        "run", help="Run one explicit isolated trial. Needs --confirm and --by.")
+    sandbox_run.add_argument("--path", required=True)
+    sandbox_run.add_argument("--command", required=True)
+    sandbox_run.add_argument("--image", default=sandbox_trial.DEFAULT_IMAGE)
+    sandbox_run.add_argument("--timeout-seconds", type=int, default=sandbox_trial.DEFAULT_TIMEOUT_SECONDS)
+    sandbox_run.add_argument("--confirm", action="store_true", help="Required explicit confirmation.")
+    sandbox_run.add_argument("--by", help="Person who requested this trial (required with --confirm).")
+    sandbox_run.add_argument("--state-dir", help="Where to write the trial JSON record.")
+    sandbox_run.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    sandbox_run.set_defaults(handler=handle_security)
 
 def handle_quarantine(args: argparse.Namespace) -> None:
     try:
