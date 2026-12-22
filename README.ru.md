@@ -6,7 +6,7 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · **Русский**
 
-<p align="center"><img src="docs/assets/atlas-city.ru.webp" width="100%" alt="Skill Atlas — локальный атлас среды агентов с 3D-картой города"></p>
+<p align="center"><img src="docs/assets/trust-ledger-hero-ru.webp" width="100%" alt="Skill Atlas — ваши навыки с квитанциями. Локальный атлас среды агентов и реестр доверия к навыкам."></p>
 
 Сайт: [jorgut.github.io/skill-atlas](https://jorgut.github.io/skill-atlas/)
 

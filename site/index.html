@@ -1,80 +1,90 @@
-<!doctype html>
+<!DOCTYPE html>
+
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Skill Atlas — know what your agents actually see</title>
-  <meta name="description" content="A local-first agent environment atlas and skill trust ledger: inventory, static security review, quarantine, digest pins and portable handoffs. Read-only by default.">
-  <link rel="alternate" hreflang="en" href="https://jorgut.github.io/skill-atlas/">
-  <link rel="alternate" hreflang="zh-CN" href="https://jorgut.github.io/skill-atlas/zh-CN/">
-  <link rel="alternate" hreflang="ru" href="https://jorgut.github.io/skill-atlas/ru/">
-  <link rel="stylesheet" href="styles.css">
-  <script src="brand-preview.js" defer></script>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Skill Atlas — your skills, with receipts</title>
+<meta content="A local-first agent environment atlas and skill trust ledger: inventory, static security review, quarantine, digest pins and portable handoffs. Read-only by default." name="description"/>
+<link href="https://jorgut.github.io/skill-atlas/" hreflang="en" rel="alternate"/><link href="https://jorgut.github.io/skill-atlas/zh-CN/" hreflang="zh-CN" rel="alternate"/><link href="https://jorgut.github.io/skill-atlas/ru/" hreflang="ru" rel="alternate"/>
+<link href="styles.css" rel="stylesheet"/>
+<script defer="" src="brand-preview.js"></script>
+<link href="assets/brand/primary-dark.svg" rel="icon" type="image/svg+xml"/>
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
-  <header class="site">
-    <div class="wrap">
-      <a class="brand" href="./"><img src="assets/brand/primary-dark.svg" alt="" width="30" height="30">Skill Atlas</a>
-      <nav aria-label="Main">
-        <a href="#new">New</a>
-        <a href="#security">Security</a>
-        <a href="#demo">Demo</a>
-        <a href="#how">How it works</a>
-        <a href="#limits">Limits</a>
-        <a href="#start">Docs</a>
-        <a href="brand/">Brand</a>
-        <a href="https://github.com/Jorgut/skill-atlas">GitHub</a>
-      </nav>
-      <div class="lang" aria-label="Language">
-        <a href="./" aria-current="page">English</a>
-        <a href="zh-CN/">简体中文</a>
-        <a href="ru/">Русский</a>
-      </div>
-    </div>
-  </header>
-
-  <main id="main">
-    <div class="wrap">
-      <section class="hero" style="--hero-image:url('assets/atlas-city.webp')" aria-labelledby="hero-title">
-        <div class="hero-top"><span><b>SKILL ATLAS</b> / LOCAL ENVIRONMENT MAP</span><span>READ-ONLY · CROSS-AGENT · LOCAL-FIRST</span></div>
-        <div class="hero-content">
-          <p class="eyebrow">Agent environment atlas · 0.37.0-beta</p>
-          <h1 id="hero-title">Know what your agents actually see.</h1>
-          <p class="positioning">The local agent environment atlas</p>
-          <p class="lede">Skill Atlas reports which coding agents exist on your machine, where they load rules and skills from, whether your local copies disagree, and where project work has drifted. It also gives you task leases, portable handoffs and quota-aware fallback suggestions — without taking over your accounts or files. And a local trust ledger for skills: static review, quarantine, permission sheets and digest pins — without running skill code.</p>
-          <div class="actions">
-            <a class="button primary" href="#start">Read the safe start guide</a>
-            <a class="button" href="https://github.com/Jorgut/skill-atlas">Source on GitHub</a>
-          </div>
-          <div class="install"><pre><code>npx skills add Jorgut/skill-atlas</code></pre></div>
-        </div>
-      </section>
-
-      <div class="brand-preview" data-brand-preview data-animation="assets/brand/evolution-animated.svg">
-            <img src="assets/brand/atlas.svg" width="96" height="96" alt="Skill Atlas">
-            <div><p>Matrix · Atlas · Orchestration. A 12-second brand study, not live agent status.</p><button class="button" type="button" hidden aria-pressed="false" data-play="Play brand animation" data-stop="Stop animation">Play brand animation</button></div>
-          </div>
-
-      <section id="new" aria-labelledby="new-title">
-        <p class="kicker">What changed</p>
-        <h2 id="new-title">Built for a multi-agent reality.</h2>
-        <p class="section-note">The environment is no longer one tool. Skill Atlas now covers the handoff layer around many tools, including the parts that are web-only.</p>
-        <div class="grid three"><div class="card"><span class="num">01</span><h3>Any agent, by config</h3><p>Add a tool with <code>~/.config/skill-atlas/agents.json</code>. Paths, env overrides and evidence levels are explicit; no code fork required.</p></div><div class="card"><span class="num">02</span><h3>Quota-aware routing</h3><p>Maintain paid/free labels, capabilities, priority and declared quota state. <code>agents route</code> suggests a fallback; it never logs in or switches accounts.</p></div><div class="card"><span class="num">03</span><h3>Task leases</h3><p><code>task lease</code> records who owns a task, on which branch and commit, until when. Advisory by design, not a hidden file lock.</p></div><div class="card"><span class="num">04</span><h3>Portable handoff</h3><p><code>checkpoint --export HANDOFF.md</code> gives any agent or person a compact, credential-free state file.</p></div><div class="card"><span class="num">05</span><h3>Web-agent bundle</h3><p><code>--web-export DIR</code> produces a paste-ready prompt, bounded tree and optional reviewed diff for Grok, Muse, Perplexity or Doubao web.</p></div><div class="card"><span class="num">06</span><h3>Boring reliability</h3><p>Local scans, version mismatch detection, sync summaries and optional reminders. Evidence stops at the file boundary; runtime loading is never claimed.</p></div></div>
-      </section>
-
-      <section id="security" aria-labelledby="security-title">
-        <p class="kicker">Trust layer</p>
-        <h2 id="security-title">Before you install: review, quarantine, confirm.</h2>
-        <p class="section-note">Directory rankings and install counts are not evidence. Skill Atlas keeps a local trust ledger for skills — static structural review, a permission sheet, quarantine, digest pins, update diffs and source records. Nothing is executed or uploaded.</p>
-        <div class="grid three"><div class="card"><span class="num">01</span><h3>Static review</h3><p><code>security audit</code> reads skill text including bundled <code>node_modules</code> for install-time directives, decode-to-exec chains, credential stores and more.</p></div><div class="card"><span class="num">02</span><h3>Quarantine</h3><p><code>quarantine add</code> copies a candidate to a local staging directory. Only <code>approve --confirm</code> moves it into a skill root; <code>unsafe</code> never leaves, <code>review-needed</code> needs <code>--accept-review</code>.</p></div><div class="card"><span class="num">03</span><h3>Digest pins and diffs</h3><p><code>trust pin</code> and <code>security diff</code> show what changed: files, findings and permissions. Commit provenance and offline Git signature status are reported when local Git can check them.</p></div><div class="card"><span class="num">04</span><h3>Permissions</h3><p>A static sheet lists network hosts, paths, commands and credential-related rules; an optional <code>permissions.json</code> is compared with it.</p></div><div class="card"><span class="num">05</span><h3>Local signals</h3><p>Source ledger flags, imported IOC feeds and anonymous reputation files stay local: no upload, no ranking.</p></div><div class="card"><span class="num">06</span><h3>Honest limits</h3><p>Static review is a gate, not proof. There is no sandbox, and Skill Atlas cannot block a host installer — the workflow is a reminder until a host hook enforces it.</p></div></div>
-      </section>
-
-      <section id="demo" aria-labelledby="demo-title">
-        <p class="kicker">30-second demo</p>
-        <h2 id="demo-title">One command, then a decision.</h2>
-        <p class="section-note">These are examples; your tool counts and paths will differ. No command executes an agent or pushes code.</p>
-        <div class="demo"><div class="demo-item"><h3>Scan the environment</h3><pre><code>python3 scripts/skill_atlas.py agents scan --format json
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site">
+<div class="wrap">
+<a class="brand" href="./"><img alt="" height="30" src="assets/brand/primary-dark.svg" width="30"/>Skill Atlas</a>
+<nav aria-label="Main">
+<a href="#new">New</a>
+<a href="#security">Security</a>
+<a href="#demo">Demo</a>
+<a href="#how">How it works</a>
+<a href="#limits">Limits</a>
+<a href="#start">Docs</a>
+<a href="brand/">Brand</a>
+<a href="https://github.com/Jorgut/skill-atlas">GitHub</a>
+</nav>
+<div aria-label="Language" class="lang" role="group">
+<a aria-current="page" href="./">English</a>
+<a href="zh-CN/">简体中文</a>
+<a href="ru/">Русский</a>
+</div>
+</div>
+</header>
+<main id="main">
+<div class="wrap">
+<section aria-labelledby="hero-title" class="hero">
+<div class="hero-copy">
+<p class="kicker">LOCAL AGENT ENVIRONMENT ATLAS / SKILL TRUST LEDGER</p>
+<h1 id="hero-title">Your skills,<br/>with <span>receipts</span>.</h1>
+<p class="lede">Skill Atlas shows what your agents load — and what you can trust before installing it. Static review, quarantine, digest pins and permission records. Local, read-only by default.</p>
+<div class="actions">
+<a class="btn primary" href="#security">Run the review <span class="arrow">→</span></a>
+<a class="btn" href="#workflow">See the ledger</a>
+</div>
+<p class="com">$ npx skills add Jorgut/skill-atlas <b>·</b> no telemetry</p>
+</div>
+<div aria-label="Example security audit output" class="term" role="group">
+<div class="term-top"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>skill-atlas / security</span></div>
+<pre><span class="p">$</span> python3 scripts/skill_atlas.py <span class="hi">security audit</span>
+<span class="dim">reading skill roots · digesting trees</span>
+<span class="hi">707</span> directories    <span class="dim">· 38 name groups</span>
+<span class="ok">374 safe</span>   <span class="warn">272 review-needed</span>   <span class="hi">61 unsafe</span>
+<span class="p">→</span> <span class="hi">security audit --changes</span>
+<span class="dim">baseline saved · last-audit.json</span>
+<span class="dim">quarantine add · trust pin · security diff</span>
+</pre>
+<div class="barline">
+<div class="verdictbar"><i class="safe"></i><i class="rev"></i><i class="un"></i></div>
+<div class="under"><span>LAST AUDIT · 2026-12-22</span><span>STATIC SIGNALS, NOT PROOF</span></div>
+</div>
+</div>
+</section>
+<section aria-label="Latest audit snapshot" class="metrics">
+<div class="metric"><b>707</b><span>directories</span></div>
+<div class="metric"><b>641</b><span>stable digests</span></div>
+<div class="metric"><b>272</b><span>review-needed</span></div>
+<div class="metric"><b>61</b><span>unsafe</span></div>
+</section>
+<p class="metrics-note">Self-check 2026-12-22 · static signals, not proof</p>
+<section aria-labelledby="workflow-title" class="section" id="workflow">
+<p class="kicker">THE WORKFLOW</p>
+<h2 id="workflow-title">From candidate to a pinned copy.</h2>
+<div class="steps"><div class="step"><span class="n">01</span><h3>Review</h3><p><code>security_review_skills.py --strict</code> looks for install directives, decode-exec chains and bundled loaders.</p></div><div class="step"><span class="n">02</span><h3>Quarantine</h3><p><code>quarantine add</code> stages a copy outside every agent skill root.</p></div><div class="step"><span class="n">03</span><h3>Confirm</h3><p>Only <code>approve --confirm</code> moves it. <code>unsafe</code> never leaves; <code>review-needed</code> needs <code>--accept-review</code>.</p></div><div class="step"><span class="n">04</span><h3>Pin</h3><p><code>trust pin</code> keeps the digest. <code>security audit --changes</code> shows what is new.</p></div></div>
+</section>
+<section aria-labelledby="security-title" class="section" id="security">
+<p class="kicker">Trust layer</p>
+<h2 id="security-title">Before you install: review, quarantine, confirm.</h2>
+<p class="section-note">Directory rankings and install counts are not evidence. Skill Atlas keeps a local trust ledger for skills — static structural review, a permission sheet, quarantine, digest pins, update diffs and source records. Nothing is executed or uploaded.</p>
+<div class="grid three"><div class="card"><span class="num">01</span><h3>Static review</h3><p><code>security audit</code> reads skill text including bundled <code>node_modules</code> for install-time directives, decode-to-exec chains, credential stores and more.</p></div><div class="card"><span class="num">02</span><h3>Quarantine</h3><p><code>quarantine add</code> copies a candidate to a local staging directory. Only <code>approve --confirm</code> moves it into a skill root; <code>unsafe</code> never leaves, <code>review-needed</code> needs <code>--accept-review</code>.</p></div><div class="card"><span class="num">03</span><h3>Digest pins and diffs</h3><p><code>trust pin</code> and <code>security diff</code> show what changed: files, findings and permissions. Commit provenance and offline Git signature status are reported when local Git can check them.</p></div><div class="card"><span class="num">04</span><h3>Permissions</h3><p>A static sheet lists network hosts, paths, commands and credential-related rules; an optional <code>permissions.json</code> is compared with it.</p></div><div class="card"><span class="num">05</span><h3>Local signals</h3><p>Source ledger flags, imported IOC feeds and anonymous reputation files stay local: no upload, no ranking.</p></div><div class="card"><span class="num">06</span><h3>Honest limits</h3><p>Static review is a gate, not proof. There is no sandbox, and Skill Atlas cannot block a host installer — the workflow is a reminder until a host hook enforces it.</p></div></div>
+</section>
+<section aria-labelledby="demo-title" class="section" id="demo">
+<p class="kicker">30-second demo</p>
+<h2 id="demo-title">One command, then a decision.</h2>
+<p class="section-note">These are examples; your tool counts and paths will differ. No command executes an agent or pushes code.</p>
+<div class="demo"><div class="demo-item"><h3>Scan the environment</h3><pre><code>python3 scripts/skill_atlas.py agents scan --format json
 
 # summary
 tools detected:      12
@@ -90,44 +100,53 @@ version mismatch:     false</code></pre></div><div class="demo-item"><h3>Choose 
   --next-action "Add edge-case tests" \
   --web-export .handoff/web --include-diff \
   --export HANDOFF.md</code></pre></div></div>
-      </section>
-
-      <section id="how" aria-labelledby="how-title">
-        <p class="kicker">How it works</p>
-        <h2 id="how-title">One source of truth, explicit evidence.</h2>
-        <p class="section-note">Skill Atlas is a coordination layer over the tools you already use. Git remains the source of truth; every claim has a level.</p>
-        <div class="grid three"><div class="card"><span class="num">01</span><h3>Source, worktrees, install</h3><p>The source checkout is authoritative. Tasks use branches/worktrees. The installed copy is a deployment, not a second source.</p></div><div class="card"><span class="num">02</span><h3>Evidence ladder</h3><p>not-detected → detected → configured. Configured is file evidence; loaded and handoff-verified are separate, stronger claims.</p></div><div class="card"><span class="num">03</span><h3>Handoffs are artifacts</h3><p>A portable HANDOFF or web bundle is a reviewable artifact. It is not proof that any agent read it or that tests ran.</p></div></div>
-      </section>
-
-      <section id="why" aria-labelledby="why-title">
-        <p class="kicker">Why this exists</p>
-        <h2 id="why-title">The failure was never “no skill installed”.</h2>
-        <p class="section-note">It was that different agents quietly saw different environments — and nobody could prove which one was current.</p>
-        <div class="grid two"><div class="card"><span class="num">01</span><h3>A version label hid three PRs</h3><p>A source checkout and the copy an agent loaded were three merged PRs apart while the version string looked current.</p></div><div class="card"><span class="num">02</span><h3>Copies drifted</h3><p>The same project existed in several directories, each opened by a different tool, with different AGENTS/CLAUDE/state files.</p></div><div class="card"><span class="num">03</span><h3>Handoffs were assumptions</h3><p>A message was sent; whether the receiving agent loaded it, or whether a person approved it, was a separate question.</p></div><div class="card"><span class="num">04</span><h3>Web agents were left out</h3><p>Grok, Muse, Perplexity and Doubao cannot read a local repo. A manual, bounded bundle is more honest than pretending they can.</p></div></div>
-      </section>
-
-      <section id="limits" aria-labelledby="limits-title">
-        <p class="kicker">Boundaries</p>
-        <h2 id="limits-title">What it reports, what it refuses.</h2>
-        <p class="section-note">The boundary is part of the product, not a disclaimer. Read-only is the default.</p>
-        <div class="limit-wrap"><table><thead><tr><th>It reports and plans</th><th>It refuses to do</th></tr></thead><tbody><tr><td>Which agent tools leave local evidence, and which rule/skill roots they point at</td><td class="refuse">Send project content over the network by default; public search needs explicit options</td></tr><tr><td>Where Skill Atlas copies live, their versions, aliases and mismatch flag</td><td class="refuse">Trust a version label or claim an agent loaded a copy</td></tr><tr><td>Duplicate project roots and which project documents differ</td><td class="refuse">Print, store or compare private document contents</td></tr><tr><td>Task ownership, portable handoff state and web-agent bundles</td><td class="refuse">Log in, switch accounts, read quota APIs or start an agent</td></tr><tr><td>Advisory routing from user-declared quota and capability profiles</td><td class="refuse">Invent billing data, benchmarks or guaranteed availability</td></tr><tr><td>Scan results, handoff files and tests as evidence</td><td class="refuse">Claim runtime loading without runtime verification</td></tr><tr><td>Static review, source/permission ledger, quarantine, digest pins and update diffs</td><td class="refuse">Execute a candidate, claim a clean scan proves safety, or block another installer</td></tr></tbody></table></div>
-      </section>
-
-      <section id="start" aria-labelledby="start-title">
-        <p class="kicker">Start here</p>
-        <h2 id="start-title">One safe first command.</h2>
-        <p class="section-note">Begin with the guided tour. It runs no scans, changes no files, and shows the order that fits your environment.</p>
-        <div class="links"><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/start.md"><strong>First-run tour</strong><span>Five safe commands and order</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/agent-environments.md"><strong>Local environment scan</strong><span>Catalog, evidence levels, limitations</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/agent-routing.md"><strong>Agent routing</strong><span>Paid/free labels, quota state, fallback</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/task-leases.md"><strong>Task leases</strong><span>Advisory ownership for teams</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/web-agent-handoff.md"><strong>Web-agent handoff</strong><span>Manual bundle for web-only tools</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/sync-notify.md"><strong>Sync reminders</strong><span>Unpushed commits, ignore rules</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/security-self-check-2026-12-22.md"><strong>Security self-check</strong><span>Review, quarantine, permissions, digest pins</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/cli-reference.md"><strong>CLI reference</strong><span>Every command and flag</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/README.md"><strong>README</strong><span>What it does, install, workflows</span></a></div>
-      </section>
-    </div>
-  </main>
-
-  <footer>
-    <div class="wrap">
-      <span>Skill Atlas · 0.37.0-beta · local-first, read-only by default.</span>
-      <span><a href="https://github.com/Jorgut/skill-atlas">GitHub</a> · <a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/GETTING_STARTED.en.md">Beginner guide</a> · no trackers, no cookies</span>
-    </div>
-    <div class="wrap copyright-notice"><span>© 2026 Altankhuu JORGUTYN · Skill Atlas</span><span><a href="https://github.com/Jorgut/skill-atlas/blob/main/LICENSE">MIT License</a> · <a href="brand/">Brand guidelines</a></span></div>
-  </footer>
+</section>
+<section aria-labelledby="new-title" class="section" id="new">
+<p class="kicker">What changed</p>
+<h2 id="new-title">Built for a multi-agent reality.</h2>
+<p class="section-note">The environment is no longer one tool. Skill Atlas now covers the handoff layer around many tools, including the parts that are web-only.</p>
+<div class="grid three"><div class="card"><span class="num">01</span><h3>Any agent, by config</h3><p>Add a tool with <code>~/.config/skill-atlas/agents.json</code>. Paths, env overrides and evidence levels are explicit; no code fork required.</p></div><div class="card"><span class="num">02</span><h3>Quota-aware routing</h3><p>Maintain paid/free labels, capabilities, priority and declared quota state. <code>agents route</code> suggests a fallback; it never logs in or switches accounts.</p></div><div class="card"><span class="num">03</span><h3>Task leases</h3><p><code>task lease</code> records who owns a task, on which branch and commit, until when. Advisory by design, not a hidden file lock.</p></div><div class="card"><span class="num">04</span><h3>Portable handoff</h3><p><code>checkpoint --export HANDOFF.md</code> gives any agent or person a compact, credential-free state file.</p></div><div class="card"><span class="num">05</span><h3>Web-agent bundle</h3><p><code>--web-export DIR</code> produces a paste-ready prompt, bounded tree and optional reviewed diff for Grok, Muse, Perplexity or Doubao web.</p></div><div class="card"><span class="num">06</span><h3>Boring reliability</h3><p>Local scans, version mismatch detection, sync summaries and optional reminders. Evidence stops at the file boundary; runtime loading is never claimed.</p></div></div>
+</section>
+<section aria-labelledby="how-title" class="section" id="how">
+<p class="kicker">How it works</p>
+<h2 id="how-title">One source of truth, explicit evidence.</h2>
+<p class="section-note">Skill Atlas is a coordination layer over the tools you already use. Git remains the source of truth; every claim has a level.</p>
+<div class="grid three"><div class="card"><span class="num">01</span><h3>Source, worktrees, install</h3><p>The source checkout is authoritative. Tasks use branches/worktrees. The installed copy is a deployment, not a second source.</p></div><div class="card"><span class="num">02</span><h3>Evidence ladder</h3><p>not-detected → detected → configured. Configured is file evidence; loaded and handoff-verified are separate, stronger claims.</p></div><div class="card"><span class="num">03</span><h3>Handoffs are artifacts</h3><p>A portable HANDOFF or web bundle is a reviewable artifact. It is not proof that any agent read it or that tests ran.</p></div></div>
+</section>
+<section aria-labelledby="why-title" class="section" id="why">
+<p class="kicker">Why this exists</p>
+<h2 id="why-title">The failure was never “no skill installed”.</h2>
+<p class="section-note">It was that different agents quietly saw different environments — and nobody could prove which one was current.</p>
+<div class="grid two"><div class="card"><span class="num">01</span><h3>A version label hid three PRs</h3><p>A source checkout and the copy an agent loaded were three merged PRs apart while the version string looked current.</p></div><div class="card"><span class="num">02</span><h3>Copies drifted</h3><p>The same project existed in several directories, each opened by a different tool, with different AGENTS/CLAUDE/state files.</p></div><div class="card"><span class="num">03</span><h3>Handoffs were assumptions</h3><p>A message was sent; whether the receiving agent loaded it, or whether a person approved it, was a separate question.</p></div><div class="card"><span class="num">04</span><h3>Web agents were left out</h3><p>Grok, Muse, Perplexity and Doubao cannot read a local repo. A manual, bounded bundle is more honest than pretending they can.</p></div></div>
+</section>
+<section aria-labelledby="limits-title" class="section" id="limits">
+<p class="kicker">Boundaries</p>
+<h2 id="limits-title">What it reports, what it refuses.</h2>
+<p class="section-note">The boundary is part of the product, not a disclaimer. Read-only is the default.</p>
+<div aria-label="Limits table" class="limit-wrap" role="group" tabindex="0"><table><thead><tr><th>It reports and plans</th><th>It refuses to do</th></tr></thead><tbody><tr><td>Which agent tools leave local evidence, and which rule/skill roots they point at</td><td class="refuse">Send project content over the network by default; public search needs explicit options</td></tr><tr><td>Where Skill Atlas copies live, their versions, aliases and mismatch flag</td><td class="refuse">Trust a version label or claim an agent loaded a copy</td></tr><tr><td>Duplicate project roots and which project documents differ</td><td class="refuse">Print, store or compare private document contents</td></tr><tr><td>Task ownership, portable handoff state and web-agent bundles</td><td class="refuse">Log in, switch accounts, read quota APIs or start an agent</td></tr><tr><td>Advisory routing from user-declared quota and capability profiles</td><td class="refuse">Invent billing data, benchmarks or guaranteed availability</td></tr><tr><td>Scan results, handoff files and tests as evidence</td><td class="refuse">Claim runtime loading without runtime verification</td></tr><tr><td>Static review, source/permission ledger, quarantine, digest pins and update diffs</td><td class="refuse">Execute a candidate, claim a clean scan proves safety, or block another installer</td></tr></tbody></table></div>
+</section>
+<section aria-labelledby="start-title" class="section" id="start">
+<p class="kicker">Start here</p>
+<h2 id="start-title">One safe first command.</h2>
+<p class="section-note">Begin with the guided tour. It runs no scans, changes no files, and shows the order that fits your environment.</p>
+<div class="links"><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/start.md"><strong>First-run tour</strong><span>Five safe commands and order</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/agent-environments.md"><strong>Local environment scan</strong><span>Catalog, evidence levels, limitations</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/agent-routing.md"><strong>Agent routing</strong><span>Paid/free labels, quota state, fallback</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/task-leases.md"><strong>Task leases</strong><span>Advisory ownership for teams</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/web-agent-handoff.md"><strong>Web-agent handoff</strong><span>Manual bundle for web-only tools</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/sync-notify.md"><strong>Sync reminders</strong><span>Unpushed commits, ignore rules</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/security-self-check-2026-12-22.md"><strong>Security self-check</strong><span>Review, quarantine, permissions, digest pins</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/cli-reference.md"><strong>CLI reference</strong><span>Every command and flag</span></a><a href="https://github.com/Jorgut/skill-atlas/blob/main/README.md"><strong>README</strong><span>What it does, install, workflows</span></a></div>
+</section>
+<div class="quote">
+<p><strong>A clean scan is not proof.</strong> A directory rank is not evidence. Skill Atlas reads the text, keeps the record, and says plainly what it cannot do: no sandbox, no host-level blocking.</p>
+<a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/security-self-check-2026-12-22.md">Read the security model →</a>
+</div>
+<div class="brand-preview" data-animation="assets/brand/evolution-animated.svg" data-brand-preview="">
+<img alt="Skill Atlas" height="96" src="assets/brand/atlas.svg" width="96"/>
+<div><p>Matrix · Atlas · Orchestration. A 12-second brand study, not live agent status.</p><button aria-pressed="false" class="button" data-play="Play brand animation" data-stop="Stop animation" hidden="" type="button">Play brand animation</button></div>
+</div>
+</div>
+</main>
+<footer>
+<div class="wrap">
+<span>Skill Atlas · 0.37.0-beta · local-first, read-only by default.</span>
+<span><a href="https://github.com/Jorgut/skill-atlas">GitHub</a> · <a href="https://github.com/Jorgut/skill-atlas/blob/main/docs/GETTING_STARTED.en.md">Beginner guide</a> · no trackers, no cookies</span>
+</div>
+<div class="wrap copyright-notice"><span>© 2026 Altankhuu JORGUTYN · Skill Atlas</span><span><a href="https://github.com/Jorgut/skill-atlas/blob/main/LICENSE">MIT License</a> · <a href="brand/">Brand guidelines</a></span></div>
+</footer>
 </body>
 </html>
