@@ -18,9 +18,44 @@ For every inventory record (same roots as `manage scan`) it reports:
 - the source fields from the inventory (root class, maintenance class, upstream URL);
 - a sha256 tree digest and file count;
 - the static verdict and rule counts from `security_review_skills.py`;
-- names that appear with more than one digest across the machine.
+- names that appear with more than one digest across the machine;
+- a `source` assessment and a `permissions` sheet (below).
 
-It executes no skill and makes no network request.
+It executes no skill and makes no network request. Only `--record-sources` writes
+the local source-registry state file.
+
+## Source assessment
+
+`security audit` adds `source.types` (`github`, `static-host`, `url`,
+`unknown`), hosts, owners, `first_seen`, `repo_age_days` when the skill directory
+has local Git history, `author_skills_seen` and flags:
+
+- `static-host` — an upstream on a free static host such as `surge.sh`
+- `new-repo` — local git history younger than 30 days
+- `name-collision` — same name with different digests elsewhere on this machine
+- `unknown-source` — no upstream URL recorded by the inventory
+- `first-seen-recently` — the name entered the local registry in the last 7 days
+
+`--record-sources` writes first-seen data to
+`~/.local/share/skill-atlas/source-registry.json` (override with `--registry`).
+That makes the first run a baseline: all 707 directories are `first-seen-recently`
+until seven days pass. Install counts and rankings are never used for reputation.
+
+First baseline on this machine: source types `unknown` 674, `github` 33;
+flags `unknown-source` 674, `name-collision` 113 entries (38 name groups),
+`first-seen-recently` 707, `static-host` 0, `new-repo` 0. Registry: 473 names,
+11 GitHub owners. `repo_age_days` is only available for the 18 directories that
+carry local Git history.
+
+## Permission sheet
+
+`permissions` is a static reading aid derived from SKILL.md and script text:
+`hosts`, `paths`, `read_paths`, `write_paths`, `commands`, `install_commands`
+and `credential_rules`. It excludes vendored `node_modules`/`dist`/`build`.
+In this inventory 379 directories mention at least one network host and 22 have
+at least one statically detected write path. It is a heuristic text extraction,
+not a complete capability model, and it does not yet compare a declared
+permission manifest with observed script behaviour.
 
 ## Scanner changes for the campaign signals
 

@@ -1187,7 +1187,9 @@ def add_trust_commands(subparsers: argparse._SubParsersAction) -> None:
 
 
 def handle_security(args: argparse.Namespace) -> None:
-    report = security_selfcheck.audit(args.root or None, strict=args.strict)
+    report = security_selfcheck.audit(args.root or None, strict=args.strict,
+                                      registry=getattr(args, "registry", None),
+                                      record_sources=getattr(args, "record_sources", False))
     if args.format == "json":
         json_print(report)
     else:
@@ -1203,6 +1205,9 @@ def add_security_commands(subparsers: argparse._SubParsersAction) -> None:
     audit.add_argument("--root", action="append", default=[],
                        help="Skill root to scan. May be repeated.")
     audit.add_argument("--strict", action="store_true")
+    audit.add_argument("--registry", help="Source registry JSON path (default: ~/.local/share/skill-atlas/source-registry.json).")
+    audit.add_argument("--record-sources", action="store_true",
+                       help="Record first-seen data in the local source registry.")
     audit.add_argument("--format", choices=("markdown", "json"), default="markdown")
     audit.set_defaults(handler=handle_security)
 

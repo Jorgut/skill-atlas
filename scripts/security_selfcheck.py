@@ -17,7 +17,9 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import audit_skills
+import security_permissions
 import security_review_skills as review
+import security_sources
 import trust_pins
 
 
@@ -47,7 +49,8 @@ def _group(records: list[audit_skills.SkillRecord]) -> dict[str, list[audit_skil
     return groups
 
 
-def audit(roots: list[str] | None = None, strict: bool = False) -> dict:
+def audit(roots: list[str] | None = None, strict: bool = False,
+          registry: str | Path | None = None, record_sources: bool = False) -> dict:
     """Scan the inventory and return a JSON-serialisable report."""
     root_paths = [Path(value).expanduser() for value in roots] if roots else list(audit_skills.DEFAULT_ROOTS)
     records = audit_skills.build_records(root_paths, False)
@@ -65,6 +68,7 @@ def audit(roots: list[str] | None = None, strict: bool = False) -> dict:
         verdicts[verdict] += 1
         urls = sorted({record.upstream_url for record in instances if record.upstream_url})
         entries.append({
+            "permissions": security_permissions.extract(path, findings),
             "name": instances[0].name,
             "directory": directory,
             "records": [record.path for record in instances],
@@ -89,9 +93,16 @@ def audit(roots: list[str] | None = None, strict: bool = False) -> dict:
         for name, items in sorted(by_name.items())
         if len({item["digest"] for item in items}) > 1
     ]
+    if record_sources:
+        registry_data = security_sources.record(entries, registry)
+    else:
+        registry_data = security_sources.load(registry)
+    source_summary = security_sources.annotate(entries, registry_data, collisions)
+    flag_counts = Counter(flag for entry in entries for flag in entry["source"]["flags"])
+    type_counts = Counter(kind for entry in entries for kind in entry["source"]["types"])
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "format_version": 1,
+        "format_version": 2,
         "roots": [str(path) for path in root_paths],
         "records": len(records),
         "unique_skill_directories": len(entries),
@@ -99,11 +110,15 @@ def audit(roots: list[str] | None = None, strict: bool = False) -> dict:
             "verdicts": {key: verdicts.get(key, 0) for key in ("unsafe", "review-needed", "safe")},
             "top_rules": [[key, value] for key, value in rule_counts.most_common(20)],
             "name_collisions": collisions,
+            "source_flags": dict(flag_counts.most_common()),
+            "source_types": dict(type_counts.most_common()),
+            "source_registry": source_summary,
         },
         "skills": entries,
         "notes": [
             "Verdicts are static signals, not proof of safety or malice",
             "No skill was executed and no network request was made",
+            "Source reputation and permissions are local heuristics; install counts and rankings are not used",
         ],
     }
 
@@ -118,6 +133,10 @@ def render_markdown(report: dict, limit: int = 15) -> str:
     if summary["top_rules"]:
         top = ", ".join(f"{name} x{count}" for name, count in summary["top_rules"][:10])
         lines.append(f"- top rules: {top}")
+    flags = summary.get("source_flags") or {}
+    if flags:
+        lines.append("- source flags: " +
+                     ", ".join(f"{key} x{value}" for key, value in list(flags.items())[:8]))
     collisions = summary["name_collisions"]
     lines.append(f"- name collisions (same name, different digest): {len(collisions)}")
     for item in collisions[:5]:
