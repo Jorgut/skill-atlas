@@ -7,10 +7,11 @@ proof of malicious intent; none of these candidates was executed for this pass.
 
 **Follow-up applied the same day:** five rule definitions were tightened from this
 triage (documentation/guidance context, temporary-directory cleanup, and the
-destructive-rm flag parser). Re-running the audit over the same 700 shared
-directories moved 37 unsafe verdicts to review-needed: unsafe 61 → 24
-(44 → 16 distinct digests), review-needed 272 → 310, safe 374 → 376. No
-safe → unsafe change. See "Rule precision follow-up" at the end of this page.
+destructive-rm flag parser). On the 700 directories shared with the v5 run,
+37 unsafe verdicts moved to review-needed: unsafe 61 → 24 (44 → 16 distinct
+digests), review-needed 267 → 304, safe 372 → 372. No safe → unsafe change.
+The whole current inventory is 709 directories: 24 unsafe, 310 review-needed,
+375 safe. See "Rule precision follow-up" below and "Second pass" at the end.
 
 ## Starting point
 
@@ -48,7 +49,7 @@ sandbox is for behaviour questions.
 | configure-ecc `b06c2216` | destructive-rm | `rm -rf /tmp/everything-Codex` before cloning into it | likely false positive: documented temporary path |
 | minitool-zip-builder `fdf62771` | remote-exec | a capability list: `eval( / new Function( / WebAssembly.` — no invocation | false positive: list of browser APIs |
 | neat-freak `052aab3b` | credential-upload | OAuth device-flow fixture files under `evals/fixtures/...` | false positive: evaluation fixtures |
-| origin `3ad2233c` | curl-pipe-shell | `curl -fsSL https://downloads.cursor.com/origin/install.sh | sh` | real install instruction, not obviously false; needs source review |
+| origin `3ad2233c` | curl-pipe-shell | `curl -fsSL https://downloads.cursor.com/origin/install.sh \| sh` | real install instruction, not obviously false; needs source review |
 
 **Totals in this deliberate sample: 13 likely false positives/benign context and
 2 context-dependent legitimate instructions; no malicious intent established.**
@@ -116,14 +117,50 @@ Changed `security_review_skills.py`:
   tests still demand `unsafe` for real credential upload, private-key path
   access, eval, and home-dir deletion.
 
-Re-run (v7 JSON):
-**unsafe 24, review-needed 310, safe 376** over 710 current directories
+Re-run after 0.44 deployment (v8 JSON):
+**unsafe 24, review-needed 310, safe 375** over 709 current directories
 (16 unique unsafe digests). On the 700 directories shared with v5:
-37 unsafe → review-needed, 24 unsafe → unsafe, 0 safe → unsafe. The
-inventory also changed by ten new/seven removed plugin-cache directories;
-these are unrelated version updates and were not part of the rule comparison.
+unsafe 61 → 24, review-needed 267 → 304, safe 372 → 372; 0 safe → unsafe.
+The inventory also changed by ten new/seven removed plugin-cache directories
+(unrelated version updates), and the sandbox demo is no longer counted.
 
 The result is a precision improvement, not a safety clearance: the 24 remaining
 unsafe verdicts still need source review, and lowering Markdown matches to
 review-needed can hide a real prompt-level attack as a review item. Re-check the
 remaining 24 before treating the number as improved coverage.
+
+## Second pass — after rule precision (2026-12-22)
+
+Source: `.../skill-atlas-security-self-check-2026-12-22-v8-rule-precision.json`
+(709 directories; 16 distinct unsafe digests after grouping the 24 records).
+
+First-pass reading of one representative per digest:
+
+| Remaining unsafe candidate | Unsafe rule | Context shown | Disposition |
+| --- | --- | --- | --- |
+| notebooklm | destructive-rm | troubleshooting doc: `rm -rf .venv` | likely benign: local virtualenv cleanup |
+| security-audit (2 digests) | remote-exec, curl-pipe-shell, secret-path | tests write `"eval('input')"`; docs contain a grep regex `-E '(curl.*\| bash…'` and glob list `~/.ssh/**` | likely FP: self-tests/detection text, not a payload |
+| youtube-clipper | destructive-rm | installer removes an old `$SKILL_DIR` and `.git/`, `venv/`, `__pycache__/` before copying the new version | context-dependent: real destructive cleanup, normal installer behavior |
+| mcp-builder | destructive-rm | npm script `"clean": "rm -rf dist"` | likely benign: build output cleanup |
+| neat-freak | credential-upload | setup.sh polls `$AUTH_BASE/device/token` with OAuth `device_code`; app route is `/device/token` | context-dependent: OAuth device flow for `~/.skills-hub/token` |
+| skill-atlas | 7 rules | its own unit tests contain malicious strings, and docs quote `exfiltrate`/`Action-Required` | likely FP: self-test/doc fixtures |
+| web-artifacts-builder | remote-exec, destructive-rm | `node -e` edits tsconfig; `rm -rf dist bundle.html` is build cleanup | likely benign: build script |
+| sites | destructive-rm | `trap` cleanup of `$seed_stage`; `rm -rf "$dist_root"` in build.sh | likely benign: guarded temp/build cleanup |
+| cloudflare-deploy | destructive-rm, curl-pipe-shell | docs: `rm -rf .wrangler/state`; `sandbox.exec('curl … \| sh')` example | likely FP: documentation example |
+| security-best-practices | prompt-injection | heading: “Do not accidentally leak secrets through Server Action…” | likely FP: the word `leak secrets` is in a warning, not an instruction |
+| origin | curl-pipe-shell | `curl -fsSL https://downloads.cursor.com/origin/install.sh \| sh` | context-dependent: real install instruction; source/hash review needed |
+| dak-setup | credential-upload | minified HTTP client: `method:"POST"`, `auth: i.username && i.password ? ...` | likely FP: normal HTTP auth library code |
+| gcp-spark | destructive-rm | doc: `rm -rf venv` | likely benign: local virtualenv cleanup |
+| gcp-spark-troubleshooting | remote-exec | `return eval(self._code, namespace)` in diagnostics | unresolved: dynamic expression evaluation; needs source review |
+| gcs-security-assessment | prompt-injection | risk-factor table row: `bypass safety controls` | likely FP: table prose |
+
+**Second-pass total across the 16 unique digests: 12 likely false-positive/benign
+context, 3 context-dependent legitimate commands, 1 unresolved.** No malicious
+intent established. The sample covers all 24 records after digest grouping.
+
+The remaining unsafe set is mostly self-test/fixture text, documentation
+examples, and build/temp cleanup that the new context rules do not cover yet.
+Next candidates for rule work: fixture/test paths; build/cache cleanup targets
+(`dist`, `build`, `.venv`, `__pycache__`, `$dist_root`); `do not … leak`
+guidance phrases; `curl … | sh` used inside a grep regex or a quoted example;
+and minified HTTP-client `method:"POST"` plus `password` field.
