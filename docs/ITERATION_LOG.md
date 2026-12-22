@@ -1,7 +1,7 @@
 # Iteration log
 
 Last updated: 2026-12-07
-Current release: **0.27.0-beta**
+Current release: **0.28.0-beta**
 Source checkout: `/Users/aj/Jorgut-skills/skill-atlas`
 Deployment copy: `~/.cc-switch/skills/skill-atlas`
 
@@ -47,6 +47,7 @@ open.
 | 0.25.0 | #94 | `trust admit` / `trust withdraw`: record a person's admission of an approved digest | Admission is a record only; no install or execution |
 | 0.26.0 | #96 | Campaign red-flag scanner (install-time directives, encoded/compressed exec chain, vendored loader), `security audit` self-check, pin covers `node_modules` | Structural signals only; no sandbox; `safe` is not proof of safety |
 | 0.27.0 | #98 | Source ledger and static permission sheet in `security audit` | Local observations and heuristics; install counts are never used |
+| 0.28.0 | #100 | `security diff`: file, finding and permission diff gate before applying an update | Read-only with confirmation required; never applies a silent update |
 
 
 ## Version note (2026-12-07)
