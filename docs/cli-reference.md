@@ -163,6 +163,22 @@ the digest and refuses changed content, an `unsafe` verdict, a missing
 `--accept-review`. `reject` removes the pending copy. The manifest is
 `quarantine.json` inside the quarantine root.
 
+
+## IOC feed
+
+```bash
+python3 <skill-root>/scripts/skill_atlas.py security ioc import --file /path/to/ioc.csv
+python3 <skill-root>/scripts/skill_atlas.py security ioc import --file ioc.json --replace
+python3 <skill-root>/scripts/skill_atlas.py security ioc list
+python3 <skill-root>/scripts/skill_atlas.py security audit --format json --ioc-state PATH
+```
+
+Indicator types: `sha256` (file hash), `domain` (exact or `*.example`),
+`filename` (basename), `skill_name`, `url`. CSV needs `type,value` columns (or
+type-named columns); JSON accepts an `indicators` list or a type-to-list object.
+The default state is `~/.local/share/skill-atlas/ioc-feed.json`. `security audit`
+adds `ioc.status` / `ioc.matches` to each entry and `summary.ioc`; it performs no
+network request and uploads nothing. A hit is a review prompt, not proof.
 ## Local project root audit
 
 The unified CLI includes a read-only `projects audit` command for duplicated

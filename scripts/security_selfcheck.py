@@ -17,6 +17,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import audit_skills
+import security_ioc
 import security_permissions
 import security_review_skills as review
 import security_sources
@@ -50,7 +51,8 @@ def _group(records: list[audit_skills.SkillRecord]) -> dict[str, list[audit_skil
 
 
 def audit(roots: list[str] | None = None, strict: bool = False,
-          registry: str | Path | None = None, record_sources: bool = False) -> dict:
+          registry: str | Path | None = None, record_sources: bool = False,
+          ioc_state: str | Path | None = None) -> dict:
     """Scan the inventory and return a JSON-serialisable report."""
     root_paths = [Path(value).expanduser() for value in roots] if roots else list(audit_skills.DEFAULT_ROOTS)
     records = audit_skills.build_records(root_paths, False)
@@ -58,6 +60,9 @@ def audit(roots: list[str] | None = None, strict: bool = False,
     entries: list[dict] = []
     rule_counts: Counter[str] = Counter()
     verdicts: Counter[str] = Counter()
+    ioc_feed = security_ioc.build_index(ioc_state)
+    ioc_index = ioc_feed["index"]
+    ioc_hits: list[str] = []
     for directory, instances in sorted(groups.items()):
         path = Path(directory)
         findings = review.review_target(path, strict=strict)
@@ -67,8 +72,18 @@ def audit(roots: list[str] | None = None, strict: bool = False,
         verdict = review.verdict(findings)
         verdicts[verdict] += 1
         urls = sorted({record.upstream_url for record in instances if record.upstream_url})
+        permissions = security_permissions.extract(path, findings)
+        file_hashes = {info["sha256"] for info in snapshot["files"].values()
+                       if info.get("sha256")}
+        file_names = {Path(name).name.lower() for name in snapshot["files"]}
+        ioc_matches = security_ioc.check(instances[0].name, file_hashes, file_names,
+                                         set(permissions["hosts"]), ioc_index)
+        if ioc_matches:
+            ioc_hits.append(instances[0].name)
         entries.append({
-            "permissions": security_permissions.extract(path, findings),
+            "permissions": permissions,
+            "ioc": {"status": "hit" if ioc_matches else "clean",
+                    "matches": ioc_matches},
             "name": instances[0].name,
             "directory": directory,
             "records": [record.path for record in instances],
@@ -113,6 +128,8 @@ def audit(roots: list[str] | None = None, strict: bool = False,
             "source_flags": dict(flag_counts.most_common()),
             "source_types": dict(type_counts.most_common()),
             "source_registry": source_summary,
+            "ioc": {"indicator_count": ioc_feed["count"], "hit_entries": len(ioc_hits),
+                    "hit_names": sorted(set(ioc_hits))[:50]},
         },
         "skills": entries,
         "notes": [
@@ -130,6 +147,10 @@ def render_markdown(report: dict, limit: int = 15) -> str:
              f"- inventory records: {report['records']} "
              f"({report['unique_skill_directories']} unique directories)",
              f"- verdicts: {summary['verdicts']}"]
+    ioc_summary = summary.get("ioc") or {}
+    if ioc_summary.get("indicator_count"):
+        lines.append(f"- IOC feed: {ioc_summary['indicator_count']} indicators, "
+                     f"{ioc_summary.get('hit_entries', 0)} hit entries")
     if summary["top_rules"]:
         top = ", ".join(f"{name} x{count}" for name, count in summary["top_rules"][:10])
         lines.append(f"- top rules: {top}")
