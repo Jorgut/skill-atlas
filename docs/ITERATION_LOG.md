@@ -1,7 +1,7 @@
 # Iteration log
 
 Last updated: 2026-12-07
-Current release: **0.25.0-beta**
+Current release: **0.26.0-beta**
 Source checkout: `/Users/aj/Jorgut-skills/skill-atlas`
 Deployment copy: `~/.cc-switch/skills/skill-atlas`
 
@@ -45,6 +45,7 @@ open.
 | 0.24.0 | #91 | Claude Code loading probe blocked by account access | No subscription, OAuth cannot refresh; stays not measured |
 | 0.24.0 | #92 | Critical facts and recall probe | Cost is measured; retention needs a restatement, marked by an evaluator |
 | 0.25.0 | #94 | `trust admit` / `trust withdraw`: record a person's admission of an approved digest | Admission is a record only; no install or execution |
+| 0.26.0 | #96 | Campaign red-flag scanner (install-time directives, encoded/compressed exec chain, vendored loader), `security audit` self-check, pin covers `node_modules` | Structural signals only; no sandbox; `safe` is not proof of safety |
 
 
 ## Version note (2026-12-07)
